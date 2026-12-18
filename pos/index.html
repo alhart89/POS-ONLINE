@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Project Outreach — POS Menu & Requests</title>
+</head>
+<body>
+  <main>
+    <h1>POS Menu Editor</h1>
+    <p id="status">Loading menu...</p>
+    <ul id="menu-list"></ul>
+    <section>
+      <h2>Requests</h2>
+      <p>Pending customer order requests will appear here.</p>
+    </section>
+  </main>
+
+  <script src="../shared/config.js"></script>
+  <script type="module">
+    import { loadMenuItems } from "../shared/menu-sync.js";
+
+    const statusEl = document.getElementById("status");
+    const listEl = document.getElementById("menu-list");
+
+    loadMenuItems({ customerMode: false })
+      .then((items) => {
+        statusEl.textContent = items.length
+          ? `${items.length} total item(s)`
+          : "No menu items configured yet.";
+        for (const item of items) {
+          const li = document.createElement("li");
+          const state = item.is_available ? "Available" : "Hidden";
+          li.textContent = `${item.name || item.id} — ${state}`;
+          listEl.appendChild(li);
+        }
+      })
+      .catch((err) => {
+        statusEl.textContent = err.message;
+      });
+  </script>
+</body>
+</html>
