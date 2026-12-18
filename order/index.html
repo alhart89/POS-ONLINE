@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Project Outreach — Order Menu</title>
+</head>
+<body>
+  <main>
+    <h1>Menu</h1>
+    <p id="status">Loading menu...</p>
+    <ul id="menu-list"></ul>
+  </main>
+
+  <script src="../shared/config.js"></script>
+  <script type="module">
+    import { loadMenuItems } from "../shared/menu-sync.js";
+
+    const statusEl = document.getElementById("status");
+    const listEl = document.getElementById("menu-list");
+
+    loadMenuItems({ customerMode: true })
+      .then((items) => {
+        statusEl.textContent = items.length
+          ? `${items.length} available item(s)`
+          : "No menu items configured yet.";
+        for (const item of items) {
+          const li = document.createElement("li");
+          li.textContent = item.name || item.id;
+          listEl.appendChild(li);
+        }
+      })
+      .catch((err) => {
+        statusEl.textContent = err.message;
+      });
+  </script>
+</body>
+</html>
