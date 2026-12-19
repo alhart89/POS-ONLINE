@@ -10,6 +10,24 @@
     <h1>Menu</h1>
     <p id="status">Loading menu...</p>
     <ul id="menu-list"></ul>
+
+    <h2>Request an Order</h2>
+    <form id="order-form">
+      <label>
+        Item
+        <select id="item-select" required></select>
+      </label>
+      <label>
+        Your Name
+        <input id="customer-name" type="text" required />
+      </label>
+      <label>
+        Notes
+        <input id="order-notes" type="text" placeholder="Optional" />
+      </label>
+      <button type="submit">Submit Request</button>
+    </form>
+    <p id="order-status"></p>
   </main>
 
   <script src="../shared/config.js"></script>
@@ -18,21 +36,65 @@
 
     const statusEl = document.getElementById("status");
     const listEl = document.getElementById("menu-list");
+    const selectEl = document.getElementById("item-select");
+    const formEl = document.getElementById("order-form");
+    const orderStatusEl = document.getElementById("order-status");
 
     loadMenuItems({ customerMode: true })
       .then((items) => {
         statusEl.textContent = items.length
           ? `${items.length} available item(s)`
           : "No menu items configured yet.";
+
+        selectEl.innerHTML = "";
         for (const item of items) {
           const li = document.createElement("li");
           li.textContent = item.name || item.id;
           listEl.appendChild(li);
+
+          const opt = document.createElement("option");
+          opt.value = item.id;
+          opt.textContent = item.name || item.id;
+          opt.dataset.name = item.name || item.id;
+          selectEl.appendChild(opt);
         }
       })
       .catch((err) => {
         statusEl.textContent = err.message;
       });
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      orderStatusEl.textContent = "Sending request...";
+
+      const selected = selectEl.options[selectEl.selectedIndex];
+      const payload = {
+        item_id: selectEl.value || null,
+        item_name: selected?.dataset.name || selectEl.value,
+        customer_name: document.getElementById("customer-name").value.trim(),
+        notes: document.getElementById("order-notes").value.trim() || null
+      };
+
+      const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG || {};
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/requests`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        orderStatusEl.textContent = `Request failed (${res.status})`;
+        return;
+      }
+
+      formEl.reset();
+      orderStatusEl.textContent = "Order request submitted.";
+    });
   </script>
 </body>
 </html>
