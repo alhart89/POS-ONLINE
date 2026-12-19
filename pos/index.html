@@ -22,16 +22,61 @@
 
     const statusEl = document.getElementById("status");
     const listEl = document.getElementById("menu-list");
+    const { supabaseUrl, supabaseAnonKey } = window.OUTREACH_CONFIG || {};
+
+    async function toggleAvailability(item, buttonEl, labelEl) {
+      const nextState = !item.is_available;
+      buttonEl.disabled = true;
+
+      try {
+        const res = await fetch(
+          `${supabaseUrl}/rest/v1/menu_items?id=eq.${encodeURIComponent(item.id)}`,
+          {
+            method: "PATCH",
+            headers: {
+              apikey: supabaseAnonKey,
+              Authorization: `Bearer ${supabaseAnonKey}`,
+              "Content-Type": "application/json",
+              Prefer: "return=representation",
+            },
+            body: JSON.stringify({ is_available: nextState }),
+          }
+        );
+
+        if (!res.ok) {
+          throw new Error(`Failed to update item: ${res.status}`);
+        }
+
+        item.is_available = nextState;
+        const stateText = nextState ? "Available" : "Hidden";
+        labelEl.textContent = `${item.name || item.id} — ${stateText}`;
+        buttonEl.textContent = nextState ? "Hide" : "Make Available";
+      } catch (err) {
+        statusEl.textContent = err.message;
+      } finally {
+        buttonEl.disabled = false;
+      }
+    }
 
     loadMenuItems({ customerMode: false })
       .then((items) => {
         statusEl.textContent = items.length
           ? `${items.length} total item(s)`
           : "No menu items configured yet.";
+
+        listEl.innerHTML = "";
         for (const item of items) {
           const li = document.createElement("li");
-          const state = item.is_available ? "Available" : "Hidden";
-          li.textContent = `${item.name || item.id} — ${state}`;
+          const label = document.createElement("span");
+          const button = document.createElement("button");
+
+          const stateText = item.is_available ? "Available" : "Hidden";
+          label.textContent = `${item.name || item.id} — ${stateText} `;
+          button.type = "button";
+          button.textContent = item.is_available ? "Hide" : "Make Available";
+          button.addEventListener("click", () => toggleAvailability(item, button, label));
+
+          li.append(label, button);
           listEl.appendChild(li);
         }
       })
