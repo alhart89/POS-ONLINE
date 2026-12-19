@@ -18,38 +18,21 @@
 
   <script src="../shared/config.js"></script>
   <script type="module">
-    import { loadMenuItems } from "../shared/menu-sync.js";
+    import { loadMenuItems, setMenuItemAvailability } from "../shared/menu-sync.js";
 
     const statusEl = document.getElementById("status");
     const listEl = document.getElementById("menu-list");
-    const { supabaseUrl, supabaseAnonKey } = window.OUTREACH_CONFIG || {};
 
     async function toggleAvailability(item, buttonEl, labelEl) {
       const nextState = !item.is_available;
       buttonEl.disabled = true;
 
       try {
-        const res = await fetch(
-          `${supabaseUrl}/rest/v1/menu_items?id=eq.${encodeURIComponent(item.id)}`,
-          {
-            method: "PATCH",
-            headers: {
-              apikey: supabaseAnonKey,
-              Authorization: `Bearer ${supabaseAnonKey}`,
-              "Content-Type": "application/json",
-              Prefer: "return=representation",
-            },
-            body: JSON.stringify({ is_available: nextState }),
-          }
-        );
-
-        if (!res.ok) {
-          throw new Error(`Failed to update item: ${res.status}`);
-        }
+        await setMenuItemAvailability(item.id, nextState);
 
         item.is_available = nextState;
         const stateText = nextState ? "Available" : "Hidden";
-        labelEl.textContent = `${item.name || item.id} — ${stateText}`;
+        labelEl.textContent = `${item.name || item.id} — ${stateText} `;
         buttonEl.textContent = nextState ? "Hide" : "Make Available";
       } catch (err) {
         statusEl.textContent = err.message;
