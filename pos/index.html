@@ -114,6 +114,21 @@
       return badge;
     }
 
+    function formatOrderTicket(row) {
+      const items = Array.isArray(row.items) ? row.items : [];
+      const lines = [
+        "PROJECT OUTREACH",
+        `Customer: ${row.customer_name || "Customer"}`,
+        `Status: ${(row.status || "accepted").toUpperCase()}`,
+        `Order ID: ${String(row.id || "").slice(0, 8)}`,
+        "----------------",
+        ...items.map((i) => `${Number(i?.qty ?? 1) || 1}x ${i?.name || i?.item_id || "Item"}`),
+        "----------------",
+        `Total: $${Number(row.total || 0).toFixed(2)}`
+      ];
+      return lines.join("\n");
+    }
+
     async function toggleAvailability(item, buttonEl, labelEl) {
       const nextState = !item.is_available;
       buttonEl.disabled = true;
@@ -179,7 +194,7 @@
 
       if (decision === "accepted") {
         if (existing.length > 0) {
-          await fetch(
+          const res = await fetch(
             `${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`,
             {
               method: "PATCH",
@@ -187,6 +202,10 @@
               body: JSON.stringify({ status: "accepted" })
             }
           );
+          if (!res.ok) {
+            const errText = await res.text().catch(() => "");
+            throw new Error(`Failed to update order (${res.status})${errText ? `: ${errText}` : ""}`);
+          }
           return;
         }
 
@@ -210,7 +229,7 @@
           throw new Error(`Failed to create order (${res.status})${errText ? `: ${errText}` : ""}`);
         }
       } else if (decision === "rejected" && existing.length > 0) {
-        await fetch(
+        const res = await fetch(
           `${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`,
           {
             method: "PATCH",
@@ -218,6 +237,10 @@
             body: JSON.stringify({ status: "cancelled" })
           }
         );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          throw new Error(`Failed to cancel order (${res.status})${errText ? `: ${errText}` : ""}`);
+        }
       }
     }
 
@@ -351,6 +374,25 @@
         const printedText = row.printed_at ? " [Printed]" : "";
         li.textContent = `${row.customer_name || "Customer"} — ${itemsSummary}${totalText}${printedText}`;
         li.appendChild(createStatusBadge(row.status || "accepted"));
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.textContent = "Copy Ticket";
+        copyBtn.style.marginLeft = "8px";
+        copyBtn.addEventListener("click", async () => {
+          copyBtn.disabled = true;
+          try {
+            await navigator.clipboard.writeText(formatOrderTicket(row));
+            copyBtn.textContent = "Copied!";
+            setTimeout(() => { copyBtn.textContent = "Copy Ticket"; }, 1200);
+          } catch (err) {
+            ordersStatusEl.textContent = `Copy failed: ${err.message}`;
+          } finally {
+            copyBtn.disabled = false;
+          }
+        });
+        li.appendChild(copyBtn);
+
         ordersListEl.appendChild(li);
       }
     }
