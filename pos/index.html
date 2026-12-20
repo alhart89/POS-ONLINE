@@ -253,6 +253,28 @@
       }
     }
 
+    async function setOrderPrinted(orderId, isPrinted) {
+      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/${ordersTable}?id=eq.${encodeURIComponent(orderId)}`,
+        {
+          method: "PATCH",
+          headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+          body: JSON.stringify({ printed_at: isPrinted ? new Date().toISOString() : null })
+        }
+      );
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Failed to update print status (${res.status})${errText ? `: ${errText}` : ""}`);
+      }
+
+      const updated = await res.json().catch(() => null);
+      if (!Array.isArray(updated) || updated.length === 0) {
+        throw new Error(`Print status update affected 0 rows on ${ordersTable}.`);
+      }
+    }
+
     async function handleRequestDecision(row, decision, buttons) {
       buttons.forEach((btn) => { btn.disabled = true; });
       try {
@@ -397,20 +419,23 @@
       ordersStatusEl.textContent = `${rows.length} order(s)`;
       for (const row of rows) {
         const li = document.createElement("li");
+        const isPrinted = Boolean(row.printed_at);
         const itemsSummary = Array.isArray(row.items)
           ? row.items.map((i) => `${i.name || i.item_id || "Item"} x${i.qty || 1}`).join(", ")
           : "";
         const totalText = Number.isFinite(Number(row.total))
           ? ` — $${Number(row.total).toFixed(2)}`
           : "";
-        const printedText = row.printed_at ? " [Printed]" : "";
+        const printedText = isPrinted ? " [Printed]" : "";
         li.textContent = `${row.customer_name || "Customer"} — ${itemsSummary}${totalText}${printedText}`;
         li.appendChild(createStatusBadge(row.status || "accepted"));
+
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
 
         const copyBtn = document.createElement("button");
         copyBtn.type = "button";
         copyBtn.textContent = "Copy Ticket";
-        copyBtn.style.marginLeft = "8px";
         copyBtn.addEventListener("click", async () => {
           copyBtn.disabled = true;
           try {
@@ -423,8 +448,25 @@
             copyBtn.disabled = false;
           }
         });
-        li.appendChild(copyBtn);
 
+        const printToggleBtn = document.createElement("button");
+        printToggleBtn.type = "button";
+        printToggleBtn.textContent = isPrinted ? "Mark Unprinted" : "Mark Printed";
+        printToggleBtn.addEventListener("click", async () => {
+          printToggleBtn.disabled = true;
+          copyBtn.disabled = true;
+          try {
+            await setOrderPrinted(row.id, !isPrinted);
+            await loadOrders();
+          } catch (err) {
+            ordersStatusEl.textContent = err.message;
+            printToggleBtn.disabled = false;
+            copyBtn.disabled = false;
+          }
+        });
+
+        actions.append(copyBtn, printToggleBtn);
+        li.appendChild(actions);
         ordersListEl.appendChild(li);
       }
     }
