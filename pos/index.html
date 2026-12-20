@@ -61,7 +61,10 @@
     </section>
 
     <section>
-      <h2>Orders</h2>
+      <div class="section-head">
+        <h2>Orders</h2>
+        <button id="refresh-orders-btn" type="button">Refresh</button>
+      </div>
       <p id="orders-status">Loading orders...</p>
       <ul id="orders-list"></ul>
     </section>
@@ -77,6 +80,7 @@
     const requestsListEl = document.getElementById("requests-list");
     const toggleHistoryBtn = document.getElementById("toggle-history-btn");
     const refreshRequestsBtn = document.getElementById("refresh-requests-btn");
+    const refreshOrdersBtn = document.getElementById("refresh-orders-btn");
     const ordersStatusEl = document.getElementById("orders-status");
     const ordersListEl = document.getElementById("orders-list");
 
@@ -436,6 +440,17 @@
         await Promise.all([loadOrderRequests(), loadOrders()]);
       } finally {
         refreshRequestsBtn.disabled = false;
+      }
+    });
+
+    refreshOrdersBtn.addEventListener("click", async () => {
+      refreshOrdersBtn.disabled = true;
+      try {
+        await loadOrders();
+      } catch (err) {
+        ordersStatusEl.textContent = err.message;
+      } finally {
+        refreshOrdersBtn.disabled = false;
       }
     });
 
