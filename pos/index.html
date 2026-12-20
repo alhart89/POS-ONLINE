@@ -4,6 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Project Outreach — POS Menu & Requests</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; line-height: 1.45; }
+    section { margin-top: 24px; }
+    ul { padding-left: 18px; }
+    li { margin-bottom: 10px; }
+    .row-actions { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .section-head { display: flex; align-items: center; gap: 12px; }
+    .meta { color: #555; font-size: 0.9em; }
+  </style>
 </head>
 <body>
   <main>
@@ -12,9 +21,18 @@
     <ul id="menu-list"></ul>
 
     <section>
-      <h2>Requests</h2>
+      <div class="section-head">
+        <h2>Requests</h2>
+        <button id="refresh-requests-btn" type="button">Refresh</button>
+      </div>
       <p id="requests-status">Loading requests...</p>
       <ul id="requests-list"></ul>
+    </section>
+
+    <section>
+      <h2>Accepted Orders</h2>
+      <p id="orders-status">Loading orders...</p>
+      <ul id="orders-list"></ul>
     </section>
   </main>
 
@@ -26,6 +44,37 @@
     const listEl = document.getElementById("menu-list");
     const requestsStatusEl = document.getElementById("requests-status");
     const requestsListEl = document.getElementById("requests-list");
+    const refreshRequestsBtn = document.getElementById("refresh-requests-btn");
+    const ordersStatusEl = document.getElementById("orders-status");
+    const ordersListEl = document.getElementById("orders-list");
+
+    function getSupabaseConfig() {
+      const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
+      return {
+        supabaseUrl,
+        supabaseAnonKey,
+        requestsTable: tables.orderRequests || "order_requests",
+        ordersTable: tables.orders || "orders"
+      };
+    }
+
+    function buildHeaders(supabaseAnonKey, extra = {}) {
+      return {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+        "Content-Type": "application/json",
+        ...extra
+      };
+    }
+
+    function computeOrderTotal(items) {
+      if (!Array.isArray(items)) return 0;
+      return items.reduce((sum, item) => {
+        const qty = Number(item?.qty ?? 1) || 1;
+        const price = Number(item?.unit_price ?? item?.price ?? 0) || 0;
+        return sum + qty * price;
+      }, 0);
+    }
 
     async function toggleAvailability(item, buttonEl, labelEl) {
       const nextState = !item.is_available;
@@ -43,10 +92,62 @@
       }
     }
 
-    async function loadOrderRequests() {
-      const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
-      const requestsTable = tables.orderRequests || "order_requests";
+    async function updateRequestStatus(requestId, nextStatus) {
+      const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig();
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/${requestsTable}?id=eq.${encodeURIComponent(requestId)}`,
+        {
+          method: "PATCH",
+          headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+          body: JSON.stringify({ status: nextStatus })
+        }
+      );
 
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Failed to update request (${res.status})${errText ? `: ${errText}` : ""}`);
+      }
+    }
+
+    async function createOrderFromRequest(row) {
+      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
+      const items = Array.isArray(row.items) ? row.items : [];
+      const payload = {
+        request_id: row.id,
+        customer_name: row.customer_name || "Customer",
+        items,
+        total: computeOrderTotal(items),
+        status: "accepted"
+      };
+
+      const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}`, {
+        method: "POST",
+        headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Failed to create order (${res.status})${errText ? `: ${errText}` : ""}`);
+      }
+    }
+
+    async function handleRequestDecision(row, decision, buttons) {
+      buttons.forEach((btn) => { btn.disabled = true; });
+      try {
+        if (decision === "accepted") {
+          await createOrderFromRequest(row);
+        }
+        await updateRequestStatus(row.id, decision);
+        await Promise.all([loadOrderRequests(), loadOrders()]);
+      } catch (err) {
+        requestsStatusEl.textContent = err.message;
+        buttons.forEach((btn) => { btn.disabled = false; });
+      }
+    }
+
+    async function loadOrderRequests() {
+      const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig();
       if (!supabaseUrl || !supabaseAnonKey) {
         requestsStatusEl.textContent = "Missing Supabase configuration.";
         return;
@@ -82,11 +183,94 @@
         const itemsSummary = Array.isArray(row.items)
           ? row.items.map((i) => `${i.name || i.item_id || "Item"} x${i.qty || 1}`).join(", ")
           : "";
+        const contactText = row.customer_contact ? ` (${row.customer_contact})` : "";
         const notesText = row.notes ? ` — Notes: ${row.notes}` : "";
-        li.textContent = `${row.customer_name || "Customer"} — ${itemsSummary} [${row.status || "pending"}]${notesText}`;
+
+        const summary = document.createElement("div");
+        summary.textContent = `${row.customer_name || "Customer"}${contactText} — ${itemsSummary} [${row.status || "pending"}]${notesText}`;
+
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+
+        const acceptBtn = document.createElement("button");
+        acceptBtn.type = "button";
+        acceptBtn.textContent = "Accept";
+
+        const rejectBtn = document.createElement("button");
+        rejectBtn.type = "button";
+        rejectBtn.textContent = "Reject";
+
+        const isFinal = row.status === "accepted" || row.status === "rejected";
+        acceptBtn.disabled = isFinal;
+        rejectBtn.disabled = isFinal;
+
+        acceptBtn.addEventListener("click", () =>
+          handleRequestDecision(row, "accepted", [acceptBtn, rejectBtn])
+        );
+        rejectBtn.addEventListener("click", () =>
+          handleRequestDecision(row, "rejected", [acceptBtn, rejectBtn])
+        );
+
+        actions.append(acceptBtn, rejectBtn);
+        li.append(summary, actions);
         requestsListEl.appendChild(li);
       }
     }
+
+    async function loadOrders() {
+      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
+      if (!supabaseUrl || !supabaseAnonKey) {
+        ordersStatusEl.textContent = "Missing Supabase configuration.";
+        return;
+      }
+
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/${ordersTable}?order=created_at.desc`,
+        {
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`
+          }
+        }
+      );
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        ordersStatusEl.textContent = `Failed to load orders (${res.status})${errText ? `: ${errText}` : ""}`;
+        return;
+      }
+
+      const rows = await res.json();
+      ordersListEl.innerHTML = "";
+
+      if (!rows.length) {
+        ordersStatusEl.textContent = "No accepted orders yet.";
+        return;
+      }
+
+      ordersStatusEl.textContent = `${rows.length} order(s)`;
+      for (const row of rows) {
+        const li = document.createElement("li");
+        const itemsSummary = Array.isArray(row.items)
+          ? row.items.map((i) => `${i.name || i.item_id || "Item"} x${i.qty || 1}`).join(", ")
+          : "";
+        const totalText = Number.isFinite(Number(row.total))
+          ? ` — $${Number(row.total).toFixed(2)}`
+          : "";
+        const printedText = row.printed_at ? " [Printed]" : "";
+        li.textContent = `${row.customer_name || "Customer"} — ${itemsSummary}${totalText} [${row.status || "accepted"}]${printedText}`;
+        ordersListEl.appendChild(li);
+      }
+    }
+
+    refreshRequestsBtn.addEventListener("click", async () => {
+      refreshRequestsBtn.disabled = true;
+      try {
+        await Promise.all([loadOrderRequests(), loadOrders()]);
+      } finally {
+        refreshRequestsBtn.disabled = false;
+      }
+    });
 
     loadMenuItems({ customerMode: false })
       .then((items) => {
@@ -113,6 +297,10 @@
 
     loadOrderRequests().catch((err) => {
       requestsStatusEl.textContent = err.message;
+    });
+
+    loadOrders().catch((err) => {
+      ordersStatusEl.textContent = err.message;
     });
   </script>
 </body>
