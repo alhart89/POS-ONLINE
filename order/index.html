@@ -69,10 +69,17 @@
 
       const selected = selectEl.options[selectEl.selectedIndex];
       const payload = {
-        item_id: selectEl.value || null,
-        item_name: selected?.dataset.name || selectEl.value,
         customer_name: document.getElementById("customer-name").value.trim(),
-        notes: document.getElementById("order-notes").value.trim() || null
+        customer_contact: null,
+        items: [
+          {
+            item_id: selectEl.value || null,
+            name: selected?.dataset.name || selectEl.value,
+            qty: 1
+          }
+        ],
+        notes: document.getElementById("order-notes").value.trim() || null,
+        status: "pending"
       };
 
       const {
@@ -81,7 +88,7 @@
         tables = {}
       } = window.OUTREACH_CONFIG || {};
 
-      const requestsTable = tables.orderRequests || "requests";
+      const requestsTable = tables.orderRequests || "order_requests";
 
       if (!supabaseUrl || !supabaseAnonKey) {
         orderStatusEl.textContent = "Missing Supabase configuration.";
@@ -100,7 +107,8 @@
       });
 
       if (!res.ok) {
-        orderStatusEl.textContent = `Request failed (${res.status})`;
+        const errText = await res.text().catch(() => "");
+        orderStatusEl.textContent = `Request failed (${res.status})${errText ? `: ${errText}` : ""}`;
         return;
       }
 
