@@ -10,7 +10,7 @@
     ul { padding-left: 18px; }
     li { margin-bottom: 10px; }
     .row-actions { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
-    .section-head { display: flex; align-items: center; gap: 12px; }
+    .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .meta { color: #555; font-size: 0.9em; }
 
     .badge {
@@ -53,6 +53,7 @@
     <section>
       <div class="section-head">
         <h2>Requests</h2>
+        <button id="toggle-history-btn" type="button" aria-pressed="false">Show history</button>
         <button id="refresh-requests-btn" type="button">Refresh</button>
       </div>
       <p id="requests-status">Loading requests...</p>
@@ -74,9 +75,13 @@
     const listEl = document.getElementById("menu-list");
     const requestsStatusEl = document.getElementById("requests-status");
     const requestsListEl = document.getElementById("requests-list");
+    const toggleHistoryBtn = document.getElementById("toggle-history-btn");
     const refreshRequestsBtn = document.getElementById("refresh-requests-btn");
     const ordersStatusEl = document.getElementById("orders-status");
     const ordersListEl = document.getElementById("orders-list");
+
+    let cachedRequests = [];
+    let showHistory = false;
 
     function getSupabaseConfig() {
       const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
@@ -256,39 +261,34 @@
       }
     }
 
-    async function loadOrderRequests() {
-      const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig();
-      if (!supabaseUrl || !supabaseAnonKey) {
-        requestsStatusEl.textContent = "Missing Supabase configuration.";
-        return;
-      }
-
-      const res = await fetch(
-        `${supabaseUrl}/rest/v1/${requestsTable}?order=created_at.desc`,
-        {
-          headers: {
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`
-          }
-        }
-      );
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        requestsStatusEl.textContent = `Failed to load requests (${res.status})${errText ? `: ${errText}` : ""}`;
-        return;
-      }
-
-      const rows = await res.json();
+    function renderOrderRequests() {
       requestsListEl.innerHTML = "";
 
-      if (!rows.length) {
+      const pendingCount = cachedRequests.filter((r) => (r.status || "pending") === "pending").length;
+      const historyCount = cachedRequests.length - pendingCount;
+      const visibleRows = showHistory
+        ? cachedRequests
+        : cachedRequests.filter((r) => (r.status || "pending") === "pending");
+
+      toggleHistoryBtn.textContent = showHistory
+        ? `Hide history (${historyCount})`
+        : `Show history (${historyCount})`;
+      toggleHistoryBtn.setAttribute("aria-pressed", String(showHistory));
+
+      if (!cachedRequests.length) {
         requestsStatusEl.textContent = "Pending customer order requests will appear here.";
         return;
       }
 
-      requestsStatusEl.textContent = `${rows.length} request(s)`;
-      for (const row of rows) {
+      if (showHistory) {
+        requestsStatusEl.textContent = `${visibleRows.length} request(s) — showing pending + history`;
+      } else if (pendingCount > 0) {
+        requestsStatusEl.textContent = `${pendingCount} pending request(s)${historyCount ? ` (${historyCount} in history)` : ""}`;
+      } else {
+        requestsStatusEl.textContent = `0 pending request(s)${historyCount ? ` — ${historyCount} in history` : ""}`;
+      }
+
+      for (const row of visibleRows) {
         const status = row.status || "pending";
         const li = document.createElement("li");
         if (status === "rejected") li.className = "req-rejected";
@@ -329,6 +329,34 @@
         li.append(summary, actions);
         requestsListEl.appendChild(li);
       }
+    }
+
+    async function loadOrderRequests() {
+      const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig();
+      if (!supabaseUrl || !supabaseAnonKey) {
+        requestsStatusEl.textContent = "Missing Supabase configuration.";
+        return;
+      }
+
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/${requestsTable}?order=created_at.desc`,
+        {
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`
+          }
+        }
+      );
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        requestsStatusEl.textContent = `Failed to load requests (${res.status})${errText ? `: ${errText}` : ""}`;
+        return;
+      }
+
+      const rows = await res.json();
+      cachedRequests = Array.isArray(rows) ? rows : [];
+      renderOrderRequests();
     }
 
     async function loadOrders() {
@@ -396,6 +424,11 @@
         ordersListEl.appendChild(li);
       }
     }
+
+    toggleHistoryBtn.addEventListener("click", () => {
+      showHistory = !showHistory;
+      renderOrderRequests();
+    });
 
     refreshRequestsBtn.addEventListener("click", async () => {
       refreshRequestsBtn.disabled = true;
