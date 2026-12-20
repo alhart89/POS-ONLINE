@@ -63,6 +63,7 @@
     <section>
       <div class="section-head">
         <h2>Orders</h2>
+        <button id="toggle-unprinted-btn" type="button" aria-pressed="false">Unprinted only</button>
         <button id="refresh-orders-btn" type="button">Refresh</button>
       </div>
       <p id="orders-status">Loading orders...</p>
@@ -80,12 +81,15 @@
     const requestsListEl = document.getElementById("requests-list");
     const toggleHistoryBtn = document.getElementById("toggle-history-btn");
     const refreshRequestsBtn = document.getElementById("refresh-requests-btn");
+    const toggleUnprintedBtn = document.getElementById("toggle-unprinted-btn");
     const refreshOrdersBtn = document.getElementById("refresh-orders-btn");
     const ordersStatusEl = document.getElementById("orders-status");
     const ordersListEl = document.getElementById("orders-list");
 
     let cachedRequests = [];
+    let cachedOrders = [];
     let showHistory = false;
+    let unprintedOnly = false;
 
     function getSupabaseConfig() {
       const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
@@ -395,39 +399,32 @@
       renderOrderRequests();
     }
 
-    async function loadOrders() {
-      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
-      if (!supabaseUrl || !supabaseAnonKey) {
-        ordersStatusEl.textContent = "Missing Supabase configuration.";
-        return;
-      }
-
-      const res = await fetch(
-        `${supabaseUrl}/rest/v1/${ordersTable}?order=created_at.desc`,
-        {
-          headers: {
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`
-          }
-        }
-      );
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        ordersStatusEl.textContent = `Failed to load orders (${res.status})${errText ? `: ${errText}` : ""}`;
-        return;
-      }
-
-      const rows = await res.json();
+    function renderOrders() {
       ordersListEl.innerHTML = "";
 
-      if (!rows.length) {
+      const unprintedCount = cachedOrders.filter((r) => !r.printed_at).length;
+      const printedCount = cachedOrders.length - unprintedCount;
+      const visibleRows = unprintedOnly
+        ? cachedOrders.filter((r) => !r.printed_at)
+        : cachedOrders;
+
+      toggleUnprintedBtn.textContent = unprintedOnly
+        ? `Show all (${cachedOrders.length})`
+        : `Unprinted only (${unprintedCount})`;
+      toggleUnprintedBtn.setAttribute("aria-pressed", String(unprintedOnly));
+
+      if (!cachedOrders.length) {
         ordersStatusEl.textContent = "No orders yet.";
         return;
       }
 
-      ordersStatusEl.textContent = `${rows.length} order(s)`;
-      for (const row of rows) {
+      if (unprintedOnly) {
+        ordersStatusEl.textContent = `${visibleRows.length} unprinted order(s)${printedCount ? ` (${printedCount} printed hidden)` : ""}`;
+      } else {
+        ordersStatusEl.textContent = `${cachedOrders.length} order(s) (${unprintedCount} unprinted)`;
+      }
+
+      for (const row of visibleRows) {
         const li = document.createElement("li");
         const isPrinted = Boolean(row.printed_at);
         const itemsSummary = Array.isArray(row.items)
@@ -481,9 +478,42 @@
       }
     }
 
+    async function loadOrders() {
+      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
+      if (!supabaseUrl || !supabaseAnonKey) {
+        ordersStatusEl.textContent = "Missing Supabase configuration.";
+        return;
+      }
+
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/${ordersTable}?order=created_at.desc`,
+        {
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`
+          }
+        }
+      );
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        ordersStatusEl.textContent = `Failed to load orders (${res.status})${errText ? `: ${errText}` : ""}`;
+        return;
+      }
+
+      const rows = await res.json();
+      cachedOrders = Array.isArray(rows) ? rows : [];
+      renderOrders();
+    }
+
     toggleHistoryBtn.addEventListener("click", () => {
       showHistory = !showHistory;
       renderOrderRequests();
+    });
+
+    toggleUnprintedBtn.addEventListener("click", () => {
+      unprintedOnly = !unprintedOnly;
+      renderOrders();
     });
 
     refreshRequestsBtn.addEventListener("click", async () => {
