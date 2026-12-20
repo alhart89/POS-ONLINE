@@ -125,16 +125,26 @@
 
     function formatOrderTicket(row) {
       const items = Array.isArray(row.items) ? row.items : [];
+      const matchedRequest = row.request_id
+        ? cachedRequests.find((req) => String(req.id) === String(row.request_id))
+        : null;
+      const customerContact = matchedRequest?.customer_contact || row.customer_contact || "";
+      const notes = matchedRequest?.notes || row.notes || "";
+
       const lines = [
         "PROJECT OUTREACH",
-        `Customer: ${row.customer_name || "Customer"}`,
+        `Customer: ${row.customer_name || "Customer"}`
+      ];
+      if (customerContact) lines.push(`Contact: ${customerContact}`);
+      lines.push(
         `Status: ${(row.status || "accepted").toUpperCase()}`,
         `Order ID: ${String(row.id || "").slice(0, 8)}`,
         "----------------",
         ...items.map((i) => `${Number(i?.qty ?? 1) || 1}x ${i?.name || i?.item_id || "Item"}`),
-        "----------------",
-        `Total: $${Number(row.total || 0).toFixed(2)}`
-      ];
+        "----------------"
+      );
+      if (notes) lines.push(`Notes: ${notes}`);
+      lines.push(`Total: $${Number(row.total || 0).toFixed(2)}`);
       return lines.join("\n");
     }
 
