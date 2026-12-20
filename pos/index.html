@@ -10,9 +10,11 @@
     <h1>POS Menu Editor</h1>
     <p id="status">Loading menu...</p>
     <ul id="menu-list"></ul>
+
     <section>
       <h2>Requests</h2>
-      <p>Pending customer order requests will appear here.</p>
+      <p id="requests-status">Loading requests...</p>
+      <ul id="requests-list"></ul>
     </section>
   </main>
 
@@ -22,14 +24,14 @@
 
     const statusEl = document.getElementById("status");
     const listEl = document.getElementById("menu-list");
+    const requestsStatusEl = document.getElementById("requests-status");
+    const requestsListEl = document.getElementById("requests-list");
 
     async function toggleAvailability(item, buttonEl, labelEl) {
       const nextState = !item.is_available;
       buttonEl.disabled = true;
-
       try {
         await setMenuItemAvailability(item.id, nextState);
-
         item.is_available = nextState;
         const stateText = nextState ? "Available" : "Hidden";
         labelEl.textContent = `${item.name || item.id} — ${stateText} `;
@@ -41,24 +43,66 @@
       }
     }
 
+    async function loadOrderRequests() {
+      const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
+      const requestsTable = tables.orderRequests || "order_requests";
+
+      if (!supabaseUrl || !supabaseAnonKey) {
+        requestsStatusEl.textContent = "Missing Supabase configuration.";
+        return;
+      }
+
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/${requestsTable}?order=created_at.desc`,
+        {
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`
+          }
+        }
+      );
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        requestsStatusEl.textContent = `Failed to load requests (${res.status})${errText ? `: ${errText}` : ""}`;
+        return;
+      }
+
+      const rows = await res.json();
+      requestsListEl.innerHTML = "";
+
+      if (!rows.length) {
+        requestsStatusEl.textContent = "Pending customer order requests will appear here.";
+        return;
+      }
+
+      requestsStatusEl.textContent = `${rows.length} request(s)`;
+      for (const row of rows) {
+        const li = document.createElement("li");
+        const itemsSummary = Array.isArray(row.items)
+          ? row.items.map((i) => `${i.name || i.item_id || "Item"} x${i.qty || 1}`).join(", ")
+          : "";
+        const notesText = row.notes ? ` — Notes: ${row.notes}` : "";
+        li.textContent = `${row.customer_name || "Customer"} — ${itemsSummary} [${row.status || "pending"}]${notesText}`;
+        requestsListEl.appendChild(li);
+      }
+    }
+
     loadMenuItems({ customerMode: false })
       .then((items) => {
         statusEl.textContent = items.length
           ? `${items.length} total item(s)`
           : "No menu items configured yet.";
-
         listEl.innerHTML = "";
         for (const item of items) {
           const li = document.createElement("li");
           const label = document.createElement("span");
           const button = document.createElement("button");
-
           const stateText = item.is_available ? "Available" : "Hidden";
           label.textContent = `${item.name || item.id} — ${stateText} `;
           button.type = "button";
           button.textContent = item.is_available ? "Hide" : "Make Available";
           button.addEventListener("click", () => toggleAvailability(item, button, label));
-
           li.append(label, button);
           listEl.appendChild(li);
         }
@@ -66,6 +110,10 @@
       .catch((err) => {
         statusEl.textContent = err.message;
       });
+
+    loadOrderRequests().catch((err) => {
+      requestsStatusEl.textContent = err.message;
+    });
   </script>
 </body>
 </html>
