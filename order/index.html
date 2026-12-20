@@ -4,30 +4,46 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Project Outreach — Order Menu</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; line-height: 1.45; max-width: 720px; }
+    ul { padding-left: 18px; }
+    li { margin-bottom: 12px; }
+    .item-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .qty-controls { display: inline-flex; align-items: center; gap: 6px; }
+    .qty-value { min-width: 24px; text-align: center; font-weight: 600; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; margin-bottom: 4px; font-weight: 600; }
+    .field input, .field textarea { width: 100%; box-sizing: border-box; padding: 8px; }
+    .summary { margin: 16px 0; font-weight: 600; }
+    .meta { color: #555; font-size: 0.9em; }
+  </style>
 </head>
 <body>
   <main>
-    <h1>Menu</h1>
+    <h1>Order Menu</h1>
     <p id="status">Loading menu...</p>
     <ul id="menu-list"></ul>
 
-    <h2>Request an Order</h2>
     <form id="order-form">
-      <label>
-        Item
-        <select id="item-select" required></select>
-      </label>
-      <label>
-        Your Name
-        <input id="customer-name" type="text" required />
-      </label>
-      <label>
-        Notes
-        <input id="order-notes" type="text" placeholder="Optional" />
-      </label>
-      <button type="submit">Submit Request</button>
+      <div class="field">
+        <label for="customer-name">Name</label>
+        <input id="customer-name" name="customer_name" type="text" required />
+      </div>
+
+      <div class="field">
+        <label for="customer-contact">Phone or Email</label>
+        <input id="customer-contact" name="customer_contact" type="text" placeholder="Optional" />
+      </div>
+
+      <div class="field">
+        <label for="order-notes">Notes</label>
+        <textarea id="order-notes" name="notes" rows="3" placeholder="Optional (e.g., extra rice, pickup time)"></textarea>
+      </div>
+
+      <p id="order-total" class="summary">Estimated Total: $0.00</p>
+      <button id="submit-btn" type="submit">Submit Order Request</button>
+      <p id="submit-status" class="meta"></p>
     </form>
-    <p id="order-status"></p>
   </main>
 
   <script src="../shared/config.js"></script>
@@ -36,85 +52,177 @@
 
     const statusEl = document.getElementById("status");
     const listEl = document.getElementById("menu-list");
-    const selectEl = document.getElementById("item-select");
     const formEl = document.getElementById("order-form");
-    const orderStatusEl = document.getElementById("order-status");
+    const nameInput = document.getElementById("customer-name");
+    const contactInput = document.getElementById("customer-contact");
+    const notesInput = document.getElementById("order-notes");
+    const totalEl = document.getElementById("order-total");
+    const submitBtn = document.getElementById("submit-btn");
+    const submitStatusEl = document.getElementById("submit-status");
+
+    const quantities = new Map();
+    let availableItems = [];
+
+    function getItemPrice(item) {
+      const raw = item?.unit_price ?? item?.price ?? item?.tray_price ?? 0;
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function formatMoney(amount) {
+      return `$${(Number(amount) || 0).toFixed(2)}`;
+    }
+
+    function updateTotalDisplay() {
+      const total = availableItems.reduce((sum, item) => {
+        const qty = quantities.get(item.id) || 0;
+        return sum + qty * getItemPrice(item);
+      }, 0);
+      totalEl.textContent = `Estimated Total: ${formatMoney(total)}`;
+    }
+
+    function renderMenu(items) {
+      availableItems = items.filter((item) => item.is_available !== false);
+      listEl.innerHTML = "";
+
+      if (!availableItems.length) {
+        statusEl.textContent = "No items available right now.";
+        updateTotalDisplay();
+        return;
+      }
+
+      statusEl.textContent = `${availableItems.length} available item(s)`;
+
+      for (const item of availableItems) {
+        const unitPrice = getItemPrice(item);
+        const currentQty = quantities.get(item.id) || 0;
+
+        const li = document.createElement("li");
+        const row = document.createElement("div");
+        row.className = "item-row";
+
+        const info = document.createElement("span");
+        const trayText = item.tray_size ? ` (${item.tray_size})` : "";
+        const priceText = unitPrice > 0 ? ` — ${formatMoney(unitPrice)}` : "";
+        info.textContent = `${item.name || item.id}${trayText}${priceText}`;
+
+        const controls = document.createElement("div");
+        controls.className = "qty-controls";
+
+        const minusBtn = document.createElement("button");
+        minusBtn.type = "button";
+        minusBtn.textContent = "-";
+
+        const qtySpan = document.createElement("span");
+        qtySpan.className = "qty-value";
+        qtySpan.textContent = String(currentQty);
+
+        const plusBtn = document.createElement("button");
+        plusBtn.type = "button";
+        plusBtn.textContent = "+";
+
+        const syncQty = (nextQty) => {
+          const safeQty = Math.max(0, nextQty);
+          quantities.set(item.id, safeQty);
+          qtySpan.textContent = String(safeQty);
+          updateTotalDisplay();
+        };
+
+        minusBtn.addEventListener("click", () => syncQty((quantities.get(item.id) || 0) - 1));
+        plusBtn.addEventListener("click", () => syncQty((quantities.get(item.id) || 0) + 1));
+
+        controls.append(minusBtn, qtySpan, plusBtn);
+        row.append(info, controls);
+        li.appendChild(row);
+        listEl.appendChild(li);
+      }
+
+      updateTotalDisplay();
+    }
+
+    formEl.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      submitStatusEl.textContent = "";
+
+      const customerName = nameInput.value.trim();
+      const customerContact = contactInput.value.trim() || null;
+      const notes = notesInput.value.trim() || null;
+
+      const selectedItems = availableItems
+        .map((item) => {
+          const qty = quantities.get(item.id) || 0;
+          if (qty <= 0) return null;
+          return {
+            item_id: item.id,
+            name: item.name || item.id,
+            qty,
+            unit_price: getItemPrice(item)
+          };
+        })
+        .filter(Boolean);
+
+      if (!customerName) {
+        submitStatusEl.textContent = "Please enter your name.";
+        return;
+      }
+
+      if (!selectedItems.length) {
+        submitStatusEl.textContent = "Select at least 1 item using + before submitting.";
+        return;
+      }
+
+      const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
+      const requestsTable = tables.orderRequests || "order_requests";
+
+      if (!supabaseUrl || !supabaseAnonKey) {
+        submitStatusEl.textContent = "Missing Supabase configuration.";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitStatusEl.textContent = "Submitting request...";
+
+      try {
+        const res = await fetch(`${supabaseUrl}/rest/v1/${requestsTable}`, {
+          method: "POST",
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation"
+          },
+          body: JSON.stringify({
+            customer_name: customerName,
+            customer_contact: customerContact,
+            items: selectedItems,
+            notes,
+            status: "pending"
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          throw new Error(`Failed to submit request (${res.status})${errText ? `: ${errText}` : ""}`);
+        }
+
+        formEl.reset();
+        quantities.clear();
+        renderMenu(availableItems);
+        submitStatusEl.textContent = "Order request sent! We will review it shortly.";
+      } catch (err) {
+        submitStatusEl.textContent = err.message;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
 
     loadMenuItems({ customerMode: true })
       .then((items) => {
-        statusEl.textContent = items.length
-          ? `${items.length} available item(s)`
-          : "No menu items configured yet.";
-
-        selectEl.innerHTML = "";
-        for (const item of items) {
-          const li = document.createElement("li");
-          li.textContent = item.name || item.id;
-          listEl.appendChild(li);
-
-          const opt = document.createElement("option");
-          opt.value = item.id;
-          opt.textContent = item.name || item.id;
-          opt.dataset.name = item.name || item.id;
-          selectEl.appendChild(opt);
-        }
+        renderMenu(items);
       })
       .catch((err) => {
         statusEl.textContent = err.message;
       });
-
-    formEl.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      orderStatusEl.textContent = "Sending request...";
-
-      const selected = selectEl.options[selectEl.selectedIndex];
-      const payload = {
-        customer_name: document.getElementById("customer-name").value.trim(),
-        customer_contact: null,
-        items: [
-          {
-            item_id: selectEl.value || null,
-            name: selected?.dataset.name || selectEl.value,
-            qty: 1
-          }
-        ],
-        notes: document.getElementById("order-notes").value.trim() || null,
-        status: "pending"
-      };
-
-      const {
-        supabaseUrl,
-        supabaseAnonKey,
-        tables = {}
-      } = window.OUTREACH_CONFIG || {};
-
-      const requestsTable = tables.orderRequests || "order_requests";
-
-      if (!supabaseUrl || !supabaseAnonKey) {
-        orderStatusEl.textContent = "Missing Supabase configuration.";
-        return;
-      }
-
-      const res = await fetch(`${supabaseUrl}/rest/v1/${requestsTable}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: supabaseAnonKey,
-          Authorization: `Bearer ${supabaseAnonKey}`,
-          Prefer: "return=minimal"
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        orderStatusEl.textContent = `Request failed (${res.status})${errText ? `: ${errText}` : ""}`;
-        return;
-      }
-
-      formEl.reset();
-      orderStatusEl.textContent = "Order request submitted.";
-    });
   </script>
 </body>
 </html>
