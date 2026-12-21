@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="manifest" href="manifest.json" />
   <title>Project Outreach — POS Menu & Requests</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; line-height: 1.45; }
@@ -12,36 +13,14 @@
     .row-actions { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
     .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .meta { color: #555; font-size: 0.9em; }
-
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.78em;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      margin-left: 6px;
-      vertical-align: middle;
-    }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; margin-left: 6px; vertical-align: middle; }
     .badge.pending { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
     .badge.accepted { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
     .badge.rejected { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
     .badge.cancelled { background: #f3f4f6; color: #374151; border: 1px solid #9ca3af; }
-
-    .req-rejected .req-summary {
-      color: #7f1d1d;
-      opacity: 0.78;
-      text-decoration: line-through;
-    }
-    .req-rejected {
-      border-left: 3px solid #ef4444;
-      padding-left: 8px;
-    }
-    .req-accepted {
-      border-left: 3px solid #22c55e;
-      padding-left: 8px;
-    }
+    .req-rejected .req-summary { color: #7f1d1d; opacity: 0.78; text-decoration: line-through; }
+    .req-rejected { border-left: 3px solid #ef4444; padding-left: 8px; }
+    .req-accepted { border-left: 3px solid #22c55e; padding-left: 8px; }
   </style>
 </head>
 <body>
@@ -122,68 +101,23 @@
     function createStatusBadge(status) {
       const normalized = ["accepted", "rejected", "cancelled"].includes(status) ? status : "pending";
       const badge = document.createElement("span");
-      badge.className = `badge ${normalized}`;
-      badge.textContent = normalized;
-      return badge;
-    }
-
-    function formatOrderTicket(row) {
-      const items = Array.isArray(row.items) ? row.items : [];
-      const matchedRequest = row.request_id
-        ? cachedRequests.find((req) => String(req.id) === String(row.request_id))
-        : null;
-      const customerContact = matchedRequest?.customer_contact || row.customer_contact || "";
-      const notes = matchedRequest?.notes || row.notes || "";
-
-      const lines = [
-        "PROJECT OUTREACH",
-        `Customer: ${row.customer_name || "Customer"}`
+      badge.className = `badge ${normalized}`; badge.textContent = normalized; return badge; }  function formatOrderTicket(row) { const items = Array.isArray(row.items) ? row.items : []; const matchedRequest = row.request_id ? cachedRequests.find((req) => String(req.id) === String(row.request_id)) : null; const customerContact = matchedRequest?.customer_contact \vert{}\vert{} row.customer_contact \vert{}\vert{} ""; const notes = matchedRequest?.notes \vert{}\vert{} row.notes \vert{}\vert{} ""; const lines = [ "PROJECT OUTREACH", `Customer: ${row.customer_name || "Customer"}`
       ];
-      if (customerContact) lines.push(`Contact: ${customerContact}`);
-      lines.push(
-        `Status: ${(row.status || "accepted").toUpperCase()}`,
+      if (customerContact) lines.push(`Contact: ${customerContact}`); lines.push( `Status: ${(row.status || "accepted").toUpperCase()}`,
         `Order ID: ${String(row.id || "").slice(0, 8)}`,
         "----------------",
-        ...items.map((i) => `${Number(i?.qty ?? 1) || 1}x ${i?.name || i?.item_id || "Item"}`),
+        ...items.map((i) => `${Number(i?.qty ?? 1) \vert{}\vert{} 1}x ${i?.name || i?.item_id || "Item"}`),
         "----------------"
       );
-      if (notes) lines.push(`Notes: ${notes}`);
-      lines.push(`Total: $${Number(row.total || 0).toFixed(2)}`);
-      return lines.join("\n");
-    }
-
-    async function toggleAvailability(item, buttonEl, labelEl) {
-      const nextState = !item.is_available;
-      buttonEl.disabled = true;
-      try {
-        await setMenuItemAvailability(item.id, nextState);
-        item.is_available = nextState;
-        const stateText = nextState ? "Available" : "Hidden";
-        labelEl.textContent = `${item.name || item.id} — ${stateText} `;
-        buttonEl.textContent = nextState ? "Hide" : "Make Available";
-      } catch (err) {
-        statusEl.textContent = err.message;
-      } finally {
-        buttonEl.disabled = false;
-      }
-    }
-
-    async function updateRequestStatus(requestId, nextStatus) {
-      const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig();
-      const res = await fetch(
-        `${supabaseUrl}/rest/v1/${requestsTable}?id=eq.${encodeURIComponent(requestId)}`,
-        {
-          method: "PATCH",
-          headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
-          body: JSON.stringify({ status: nextStatus })
-        }
-      );
-
+      if (notes) lines.push(`Notes: ${notes}`); lines.push(`Total: $${Number(row.total \vert{}\vert{} 0).toFixed(2)}`); return lines.join("\n"); }  async function toggleAvailability(item, buttonEl, labelEl) { const nextState = !item.is_available; buttonEl.disabled = true; try { await setMenuItemAvailability(item.id, nextState); item.is_available = nextState; const stateText = nextState ? "Available" : "Hidden"; labelEl.textContent = `${item.name || item.id} — ${stateText} `; buttonEl.textContent = nextState ? "Hide" : "Make Available"; } catch (err) { statusEl.textContent = err.message; } finally { buttonEl.disabled = false; } }  async function updateRequestStatus(requestId, nextStatus) { const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig(); const res = await fetch(`${supabaseUrl}/rest/v1/${requestsTable}?id=eq.${encodeURIComponent(requestId)}`, {
+        method: "PATCH",
+        headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+        body: JSON.stringify({ status: nextStatus })
+      });
       if (!res.ok) {
         const errText = await res.text().catch(() => "");
         throw new Error(`Failed to update request (${res.status})${errText ? `: ${errText}` : ""}`);
       }
-
       const updated = await res.json().catch(() => null);
       if (!Array.isArray(updated) || updated.length === 0) {
         throw new Error(`Request update affected 0 rows (check RLS UPDATE policy on ${requestsTable}).`);
@@ -192,46 +126,21 @@
 
     async function findExistingOrderByRequestId(requestId) {
       const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
-      const res = await fetch(
-        `${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(requestId)}&select=id,status`,
-        {
-          headers: {
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`
-          }
-        }
-      );
-
+      const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(requestId)}&select=id,status`, { headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` }
+      });
       if (!res.ok) {
         const errText = await res.text().catch(() => "");
-        throw new Error(`Failed to check existing order (${res.status})${errText ? `: ${errText}` : ""}`);
-      }
-
-      const rows = await res.json();
-      return Array.isArray(rows) ? rows : [];
-    }
-
-    async function syncOrderForDecision(row, decision) {
-      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
-      const existing = await findExistingOrderByRequestId(row.id);
-
-      if (decision === "accepted") {
-        if (existing.length > 0) {
-          const res = await fetch(
-            `${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`,
-            {
-              method: "PATCH",
-              headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
-              body: JSON.stringify({ status: "accepted" })
-            }
-          );
+        throw new Error(`Failed to check existing order (${res.status})${errText ? `: ${errText}` : ""}`); } const rows = await res.json(); return Array.isArray(rows) ? rows : []; }  async function syncOrderForDecision(row, decision) { const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig(); const existing = await findExistingOrderByRequestId(row.id); if (decision === "accepted") { if (existing.length > 0) { const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`, {
+            method: "PATCH",
+            headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+            body: JSON.stringify({ status: "accepted" })
+          });
           if (!res.ok) {
             const errText = await res.text().catch(() => "");
             throw new Error(`Failed to update order (${res.status})${errText ? `: ${errText}` : ""}`);
           }
           return;
         }
-
         const items = Array.isArray(row.items) ? row.items : [];
         const payload = {
           request_id: row.id,
@@ -240,332 +149,18 @@
           total: computeOrderTotal(items),
           status: "accepted"
         };
-
         const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}`, {
           method: "POST",
           headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
           body: JSON.stringify(payload)
         });
-
         if (!res.ok) {
           const errText = await res.text().catch(() => "");
-          throw new Error(`Failed to create order (${res.status})${errText ? `: ${errText}` : ""}`);
-        }
-      } else if (decision === "rejected" && existing.length > 0) {
-        const res = await fetch(
-          `${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`,
-          {
-            method: "PATCH",
-            headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
-            body: JSON.stringify({ status: "cancelled" })
-          }
-        );
-        if (!res.ok) {
-          const errText = await res.text().catch(() => "");
-          throw new Error(`Failed to cancel order (${res.status})${errText ? `: ${errText}` : ""}`);
-        }
-      }
-    }
-
-    async function setOrderPrinted(orderId, isPrinted) {
-      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
-      const res = await fetch(
-        `${supabaseUrl}/rest/v1/${ordersTable}?id=eq.${encodeURIComponent(orderId)}`,
-        {
+          throw new Error(`Failed to create order (${res.status})${errText ? `: ${errText}` : ""}`); } } else if (decision === "rejected" && existing.length > 0) { const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`, {
           method: "PATCH",
           headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
-          body: JSON.stringify({ printed_at: isPrinted ? new Date().toISOString() : null })
-        }
-      );
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        throw new Error(`Failed to update print status (${res.status})${errText ? `: ${errText}` : ""}`);
-      }
-
-      const updated = await res.json().catch(() => null);
-      if (!Array.isArray(updated) || updated.length === 0) {
-        throw new Error(`Print status update affected 0 rows on ${ordersTable}.`);
-      }
-    }
-
-    async function handleRequestDecision(row, decision, buttons) {
-      buttons.forEach((btn) => { btn.disabled = true; });
-      try {
-        await updateRequestStatus(row.id, decision);
-        await syncOrderForDecision(row, decision);
-        await Promise.all([loadOrderRequests(), loadOrders()]);
-      } catch (err) {
-        requestsStatusEl.textContent = err.message;
-        buttons.forEach((btn) => { btn.disabled = false; });
-      }
-    }
-
-    function renderOrderRequests() {
-      requestsListEl.innerHTML = "";
-
-      const pendingCount = cachedRequests.filter((r) => (r.status || "pending") === "pending").length;
-      const historyCount = cachedRequests.length - pendingCount;
-      const visibleRows = showHistory
-        ? cachedRequests
-        : cachedRequests.filter((r) => (r.status || "pending") === "pending");
-
-      toggleHistoryBtn.textContent = showHistory
-        ? `Hide history (${historyCount})`
-        : `Show history (${historyCount})`;
-      toggleHistoryBtn.setAttribute("aria-pressed", String(showHistory));
-
-      if (!cachedRequests.length) {
-        requestsStatusEl.textContent = "Pending customer order requests will appear here.";
-        return;
-      }
-
-      if (showHistory) {
-        requestsStatusEl.textContent = `${visibleRows.length} request(s) — showing pending + history`;
-      } else if (pendingCount > 0) {
-        requestsStatusEl.textContent = `${pendingCount} pending request(s)${historyCount ? ` (${historyCount} in history)` : ""}`;
-      } else {
-        requestsStatusEl.textContent = `0 pending request(s)${historyCount ? ` — ${historyCount} in history` : ""}`;
-      }
-
-      for (const row of visibleRows) {
-        const status = row.status || "pending";
-        const li = document.createElement("li");
-        if (status === "rejected") li.className = "req-rejected";
-        if (status === "accepted") li.className = "req-accepted";
-
-        const itemsSummary = Array.isArray(row.items)
-          ? row.items.map((i) => `${i.name || i.item_id || "Item"} x${i.qty || 1}`).join(", ")
-          : "";
-        const contactText = row.customer_contact ? ` (${row.customer_contact})` : "";
-        const notesText = row.notes ? ` — Notes: ${row.notes}` : "";
-
-        const summary = document.createElement("div");
-        summary.className = "req-summary";
-        summary.textContent = `${row.customer_name || "Customer"}${contactText} — ${itemsSummary}${notesText}`;
-        summary.appendChild(createStatusBadge(status));
-
-        const actions = document.createElement("div");
-        actions.className = "row-actions";
-
-        const acceptBtn = document.createElement("button");
-        acceptBtn.type = "button";
-        acceptBtn.textContent = "Accept";
-        acceptBtn.disabled = status === "accepted";
-
-        const rejectBtn = document.createElement("button");
-        rejectBtn.type = "button";
-        rejectBtn.textContent = "Reject";
-        rejectBtn.disabled = status === "rejected";
-
-        acceptBtn.addEventListener("click", () =>
-          handleRequestDecision(row, "accepted", [acceptBtn, rejectBtn])
-        );
-        rejectBtn.addEventListener("click", () =>
-          handleRequestDecision(row, "rejected", [acceptBtn, rejectBtn])
-        );
-
-        actions.append(acceptBtn, rejectBtn);
-        li.append(summary, actions);
-        requestsListEl.appendChild(li);
-      }
-    }
-
-    async function loadOrderRequests() {
-      const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig();
-      if (!supabaseUrl || !supabaseAnonKey) {
-        requestsStatusEl.textContent = "Missing Supabase configuration.";
-        return;
-      }
-
-      const res = await fetch(
-        `${supabaseUrl}/rest/v1/${requestsTable}?order=created_at.desc`,
-        {
-          headers: {
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`
-          }
-        }
-      );
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        requestsStatusEl.textContent = `Failed to load requests (${res.status})${errText ? `: ${errText}` : ""}`;
-        return;
-      }
-
-      const rows = await res.json();
-      cachedRequests = Array.isArray(rows) ? rows : [];
-      renderOrderRequests();
-    }
-
-    function renderOrders() {
-      ordersListEl.innerHTML = "";
-
-      const unprintedCount = cachedOrders.filter((r) => !r.printed_at).length;
-      const printedCount = cachedOrders.length - unprintedCount;
-      const visibleRows = unprintedOnly
-        ? cachedOrders.filter((r) => !r.printed_at)
-        : cachedOrders;
-
-      toggleUnprintedBtn.textContent = unprintedOnly
-        ? `Show all (${cachedOrders.length})`
-        : `Unprinted only (${unprintedCount})`;
-      toggleUnprintedBtn.setAttribute("aria-pressed", String(unprintedOnly));
-
-      if (!cachedOrders.length) {
-        ordersStatusEl.textContent = "No orders yet.";
-        return;
-      }
-
-      if (unprintedOnly) {
-        ordersStatusEl.textContent = `${visibleRows.length} unprinted order(s)${printedCount ? ` (${printedCount} printed hidden)` : ""}`;
-      } else {
-        ordersStatusEl.textContent = `${cachedOrders.length} order(s) (${unprintedCount} unprinted)`;
-      }
-
-      for (const row of visibleRows) {
-        const li = document.createElement("li");
-        const isPrinted = Boolean(row.printed_at);
-        const itemsSummary = Array.isArray(row.items)
-          ? row.items.map((i) => `${i.name || i.item_id || "Item"} x${i.qty || 1}`).join(", ")
-          : "";
-        const totalText = Number.isFinite(Number(row.total))
-          ? ` — $${Number(row.total).toFixed(2)}`
-          : "";
-        const printedText = isPrinted ? " [Printed]" : "";
-        li.textContent = `${row.customer_name || "Customer"} — ${itemsSummary}${totalText}${printedText}`;
-        li.appendChild(createStatusBadge(row.status || "accepted"));
-
-        const actions = document.createElement("div");
-        actions.className = "row-actions";
-
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.textContent = "Copy Ticket";
-        copyBtn.addEventListener("click", async () => {
-          copyBtn.disabled = true;
-          try {
-            await navigator.clipboard.writeText(formatOrderTicket(row));
-            copyBtn.textContent = "Copied!";
-            setTimeout(() => { copyBtn.textContent = "Copy Ticket"; }, 1200);
-          } catch (err) {
-            ordersStatusEl.textContent = `Copy failed: ${err.message}`;
-          } finally {
-            copyBtn.disabled = false;
-          }
+          body: JSON.stringify({ status: "cancelled" })
         });
-
-        const printToggleBtn = document.createElement("button");
-        printToggleBtn.type = "button";
-        printToggleBtn.textContent = isPrinted ? "Mark Unprinted" : "Mark Printed";
-        printToggleBtn.addEventListener("click", async () => {
-          printToggleBtn.disabled = true;
-          copyBtn.disabled = true;
-          try {
-            await setOrderPrinted(row.id, !isPrinted);
-            await loadOrders();
-          } catch (err) {
-            ordersStatusEl.textContent = err.message;
-            printToggleBtn.disabled = false;
-            copyBtn.disabled = false;
-          }
-        });
-
-        actions.append(copyBtn, printToggleBtn);
-        li.appendChild(actions);
-        ordersListEl.appendChild(li);
-      }
-    }
-
-    async function loadOrders() {
-      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
-      if (!supabaseUrl || !supabaseAnonKey) {
-        ordersStatusEl.textContent = "Missing Supabase configuration.";
-        return;
-      }
-
-      const res = await fetch(
-        `${supabaseUrl}/rest/v1/${ordersTable}?order=created_at.desc`,
-        {
-          headers: {
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`
-          }
-        }
-      );
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        ordersStatusEl.textContent = `Failed to load orders (${res.status})${errText ? `: ${errText}` : ""}`;
-        return;
-      }
-
-      const rows = await res.json();
-      cachedOrders = Array.isArray(rows) ? rows : [];
-      renderOrders();
-    }
-
-    toggleHistoryBtn.addEventListener("click", () => {
-      showHistory = !showHistory;
-      renderOrderRequests();
-    });
-
-    toggleUnprintedBtn.addEventListener("click", () => {
-      unprintedOnly = !unprintedOnly;
-      renderOrders();
-    });
-
-    refreshRequestsBtn.addEventListener("click", async () => {
-      refreshRequestsBtn.disabled = true;
-      try {
-        await Promise.all([loadOrderRequests(), loadOrders()]);
-      } finally {
-        refreshRequestsBtn.disabled = false;
-      }
-    });
-
-    refreshOrdersBtn.addEventListener("click", async () => {
-      refreshOrdersBtn.disabled = true;
-      try {
-        await loadOrders();
-      } catch (err) {
-        ordersStatusEl.textContent = err.message;
-      } finally {
-        refreshOrdersBtn.disabled = false;
-      }
-    });
-
-    loadMenuItems({ customerMode: false })
-      .then((items) => {
-        statusEl.textContent = items.length
-          ? `${items.length} total item(s)`
-          : "No menu items configured yet.";
-        listEl.innerHTML = "";
-        for (const item of items) {
-          const li = document.createElement("li");
-          const label = document.createElement("span");
-          const button = document.createElement("button");
-          const stateText = item.is_available ? "Available" : "Hidden";
-          label.textContent = `${item.name || item.id} — ${stateText} `;
-          button.type = "button";
-          button.textContent = item.is_available ? "Hide" : "Make Available";
-          button.addEventListener("click", () => toggleAvailability(item, button, label));
-          li.append(label, button);
-          listEl.appendChild(li);
-        }
-      })
-      .catch((err) => {
-        statusEl.textContent = err.message;
-      });
-
-    loadOrderRequests().catch((err) => {
-      requestsStatusEl.textContent = err.message;
-    });
-
-    loadOrders().catch((err) => {
-      ordersStatusEl.textContent = err.message;
-    });
-  </script>
-</body>
-</html>
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          throw new Error(`Failed to cancel order (${res.status})${errText ? `: ${errText}` : ""
