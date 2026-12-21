@@ -1,166 +1,1229 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1e293b" />
   <link rel="manifest" href="manifest.json" />
-  <title>Project Outreach — POS Menu & Requests</title>
+  <link rel="icon" type="image/png" href="../icon-512.png" />
+  <link rel="apple-touch-icon" href="../icon-512.png" />
+  <title>Ramila's Catering POS</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; line-height: 1.45; }
-    section { margin-top: 24px; }
-    ul { padding-left: 18px; }
-    li { margin-bottom: 10px; }
-    .row-actions { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
-    .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .meta { color: #555; font-size: 0.9em; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; margin-left: 6px; vertical-align: middle; }
-    .badge.pending { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
-    .badge.accepted { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
-    .badge.rejected { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
-    .badge.cancelled { background: #f3f4f6; color: #374151; border: 1px solid #9ca3af; }
-    .req-rejected .req-summary { color: #7f1d1d; opacity: 0.78; text-decoration: line-through; }
-    .req-rejected { border-left: 3px solid #ef4444; padding-left: 8px; }
-    .req-accepted { border-left: 3px solid #22c55e; padding-left: 8px; }
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #1e293b;
+      --accent: #d97706;
+      --accent-hover: #b45309;
+      --otb: #0284c7;
+      --otb-bg: #e0f2fe;
+      --otb-text: #075985;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --edit-blue: #2563eb;
+      --radius: 12px;
+      --header-h: 84px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+    }
+    body { padding-top: var(--header-h); padding-bottom: 90px; }
+
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(160deg, var(--primary) 0%, #0f172a 65%, #78350f 100%);
+      color: #fff;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    #splash-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-avatar {
+      width: 120px; height: 120px; border-radius: 28px; object-fit: cover;
+      border: 3px solid rgba(255,255,255,0.28); box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+      margin-bottom: 14px; background: var(--accent);
+    }
+    .splash-title { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.3px; }
+    .splash-sub { font-size: 0.85rem; color: #cbd5e1; margin-top: 4px; }
+
+    .container > *, .order-meta-grid > *, .schedule-grid > *, .addr-city-row > *,
+    .gate-row > *, .prepaid-row > *, .portion-row > *, .portion-add-row > *,
+    .editor-meta-row > *, .editor-top-grid > *, .editor-name-row > *,
+    .header-field-row > *, .option-field-header > *, .field-wrap { min-width: 0; }
+
+    header {
+      background: var(--primary); color: #fff; padding: 8px 12px;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+      display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+      width: 100%; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    header h1 { font-size: 1rem; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-actions {
+      display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%;
+      padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .header-actions::-webkit-scrollbar { display: none; }
+    .btn-sm {
+      background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+      padding: 6px 9px; border-radius: 8px; font-size: 0.75rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex: 0 0 auto;
+    }
+    .btn-sm.active { background: var(--accent); border-color: var(--accent); }
+
+    .container {
+      width: 100%; max-width: 1100px; margin: 0 auto; padding: 12px;
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;
+    }
+    @media (min-width: 820px) {
+      .container { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); padding: 16px; padding-bottom: 20px; }
+      body { padding-bottom: 20px; }
+      .mobile-cart-bar { display: none !important; }
+    }
+
+    .menu-search-input { margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border); }
+    .category-bar {
+      display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 8px;
+      margin-bottom: 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .category-bar::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 6px 11px; border-radius: 99px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .cat-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .cat-section-header {
+      font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--muted); margin: 12px 0 8px; display: flex; align-items: center; gap: 8px;
+    }
+    .cat-section-header:first-child { margin-top: 2px; }
+    .cat-section-header::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+    .menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+    @media (min-width: 520px) { .menu-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; display: flex; flex-direction: column; cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      position: relative; min-width: 0;
+    }
+    .card:active { transform: scale(0.98); }
+    .card-cat-tag {
+      position: absolute; top: 6px; right: 6px; background: rgba(15, 23, 42, 0.75); color: #fff;
+      font-size: 0.65rem; font-weight: 700; padding: 2px 7px; border-radius: 99px; letter-spacing: 0.3px;
+    }
+    .card-img {
+      width: 100%; height: 92px; object-fit: cover; background: #e2e8f0;
+      display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.85rem;
+    }
+    .card-body { padding: 9px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .card-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 3px; word-break: break-word; line-height: 1.25; }
+    .card-sub { font-size: 0.75rem; color: var(--muted); }
+
+    .panel {
+      width: 100%; max-width: 100%; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .panel.editing-mode { border: 2px solid var(--edit-blue); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12); }
+    .panel h2 {
+      font-size: 0.98rem; margin-bottom: 10px; border-bottom: 1px solid var(--border);
+      padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+
+    .edit-banner {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; border-radius: 8px;
+      padding: 8px 10px; font-size: 0.8rem; font-weight: 600; margin-bottom: 10px;
+      display: none; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .edit-banner.open { display: flex; }
+
+    .order-meta-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+    .field-wrap { display: flex; flex-direction: column; gap: 3px; }
+    .field-wrap.full { grid-column: 1 / -1; }
+    .field-wrap label { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+
+    .schedule-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+    .schedule-grid .date-col { grid-column: 1 / -1; }
+    @media (min-width: 440px) {
+      .schedule-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1fr); }
+      .schedule-grid .date-col { grid-column: auto; }
+    }
+    .day-readonly { background: #f1f5f9 !important; color: var(--primary); font-weight: 700; text-align: center; }
+
+    .sub-box {
+      grid-column: 1 / -1; background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; display: none; flex-direction: column; gap: 8px;
+    }
+    .sub-box.open { display: flex; }
+    .sub-box-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--primary); }
+    .addr-city-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr) minmax(0, 0.9fr); gap: 6px; }
+    .gate-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; }
+    .prepaid-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; }
+
+    input, select, textarea {
+      width: 100%; max-width: 100%; min-width: 0; padding: 8px;
+      border: 1px solid var(--border); border-radius: 8px; font-size: 0.86rem; background: #fff; color: var(--text);
+    }
+    input[type="date"], input[type="time"] { padding: 7px 6px; font-size: 0.82rem; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+    .toggle-group {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #f8fafc;
+    }
+    .toggle-btn { border: none; background: transparent; padding: 8px 4px; font-size: 0.84rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+    .toggle-btn.active { background: var(--primary); color: #fff; }
+    .toggle-btn.uber-yes.active { background: #000; color: #fff; }
+    .toggle-btn.prepaid-yes.active { background: var(--success); color: #fff; }
+
+    .cart-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; margin-bottom: 12px; }
+    .cart-item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+      background: #f8fafc; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .cart-item-info { flex: 1; min-width: 0; }
+    .cart-item-title { font-weight: 600; font-size: 0.9rem; word-break: break-word; }
+    .cart-item-meta { font-size: 0.78rem; color: var(--muted); }
+    .cart-item-note { font-size: 0.78rem; color: var(--accent-hover); font-style: italic; margin-top: 2px; word-break: break-word; }
+    .cart-item-extra { font-size: 0.76rem; color: var(--primary); font-weight: 600; margin-top: 2px; }
+    .cart-item-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .cart-item-price { font-weight: 700; font-size: 0.9rem; }
+    .qty-controls { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .qty-step-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); background: #fff; font-weight: 700; font-size: 0.85rem; cursor: pointer; line-height: 1; }
+    .remove-btn { color: var(--danger); background: none; border: none; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
+
+    .totals { border-top: 1px dashed var(--border); padding-top: 10px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 6px; }
+    .total-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .total-row.prepaid-line { color: var(--success); font-weight: 700; }
+    .total-row.grand { font-size: 1.15rem; font-weight: 800; color: var(--primary); border-top: 1px solid var(--border); padding-top: 8px; margin-top: 4px; }
+
+    .btn-primary {
+      width: 100%; background: var(--accent); color: #fff; border: none; padding: 13px;
+      border-radius: 10px; font-size: 0.98rem; font-weight: 700; cursor: pointer; margin-top: 12px;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary.editing { background: var(--edit-blue); }
+    .btn-primary.editing:hover { background: #1d4ed8; }
+    .btn-secondary {
+      width: 100%; background: #e2e8f0; color: var(--text); border: none; padding: 10px;
+      border-radius: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer; margin-top: 8px;
+      text-align: center; display: block;
+    }
+
+    .backup-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+    .btn-backup {
+      background: var(--primary); color: #fff; border: none; padding: 11px 8px; border-radius: 10px;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer; text-align: center;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-backup.import { background: #0f766e; }
+
+    .cust-filter-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 14px; }
+    @media (min-width: 520px) { .cust-filter-row { grid-template-columns: 180px minmax(0, 1fr); } }
+    .leaderboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+    @media (min-width: 680px) { .leaderboard-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    .leaderboard-card { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+    .leaderboard-title { font-size: 0.84rem; font-weight: 800; color: var(--primary); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .leader-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 0.84rem; }
+    .leader-row:last-child { border-bottom: none; }
+    .leader-rank { width: 22px; height: 22px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 0.72rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .leader-rank.top3 { background: var(--accent); }
+    .leader-name { font-weight: 700; color: var(--text); word-break: break-word; }
+    .leader-phone { font-size: 0.74rem; color: var(--muted); }
+    .leader-metric { font-weight: 800; color: var(--primary); white-space: nowrap; text-align: right; }
+    .customer-directory-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .prep-date-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .prep-date-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: end; }
+    .prep-scheduled-dates { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .prep-date-chip { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 5px 10px; border-radius: 99px; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+    .prep-date-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .prep-summary-banner { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.86rem; font-weight: 700; }
+    .prep-category-group { margin-bottom: 14px; }
+    .prep-category-title { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary); background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .prep-dish-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+    .prep-dish-main { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .prep-dish-name { font-weight: 700; font-size: 0.92rem; color: var(--text); }
+    .prep-dish-portion { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .prep-dish-qty { font-weight: 800; font-size: 0.95rem; color: var(--accent-hover); white-space: nowrap; }
+    .prep-requests-list { margin-top: 6px; padding-left: 16px; border-left: 2px solid #fde68a; display: flex; flex-direction: column; gap: 3px; }
+    .prep-request-line { font-size: 0.8rem; color: #92400e; font-weight: 600; }
+
+    .timeframe-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+    .tf-btn { border: 1px solid var(--border); background: #f8fafc; color: var(--text); padding: 8px 2px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; cursor: pointer; text-align: center; }
+    .tf-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+    @media (min-width: 600px) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .kpi-card { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; min-width: 0; }
+    .kpi-label { font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-val { font-size: 1.1rem; font-weight: 800; color: var(--primary); margin-top: 4px; word-break: break-word; }
+    .kpi-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .sales-row { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #f8fafc; }
+    .sales-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; }
+    .sales-row-sub { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .bar-track { width: 100%; height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 7px; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+    .variant-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .v-chip { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 0.74rem; color: var(--text); font-weight: 600; }
+
+    /* Online Requests Queue inside Orders Tab */
+    .requests-box {
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px;
+      padding: 12px; margin-bottom: 14px;
+    }
+    .requests-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
+    }
+    .requests-head h3 { font-size: 0.92rem; color: #92400e; }
+    .request-card {
+      background: #fff; border: 1px solid var(--border); border-left: 4px solid #f59e0b;
+      border-radius: 8px; padding: 10px; margin-top: 8px;
+    }
+    .request-card.accepted { border-left-color: var(--success); }
+    .request-card.rejected { border-left-color: var(--danger); opacity: 0.85; }
+    .req-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.7rem;
+      font-weight: 800; text-transform: uppercase; margin-left: 6px;
+    }
+    .req-badge.pending { background: #fef3c7; color: #92400e; }
+    .req-badge.accepted { background: #dcfce7; color: #166534; }
+    .req-badge.rejected { background: #fee2e2; color: #991b1b; }
+
+    .order-status-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+    .status-tab-btn { border: 1px solid var(--border); background: #f8fafc; color: var(--text); padding: 9px 4px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; text-align: center; }
+    .status-tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .status-tab-btn.open-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .status-tab-btn.otb-tab.active { background: var(--otb); border-color: var(--otb); color: #fff; }
+    .status-tab-btn.closed-tab.active { background: var(--success); border-color: var(--success); color: #fff; }
+    .status-pill { display: inline-block; font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.3px; }
+    .status-pill.open { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .status-pill.otb { background: var(--otb-bg); color: var(--otb-text); border: 1px solid #bae6fd; }
+    .status-pill.closed { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+
+    .history-search-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (min-width: 480px) { .history-search-row { grid-template-columns: minmax(0, 1fr) auto; } }
+    .history-card { border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #f8fafc; }
+    .history-card.is-otb { border-left-color: var(--otb); }
+    .history-card.is-closed { border-left-color: var(--success); }
+    .history-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+    .history-title { font-weight: 800; font-size: 0.94rem; color: var(--primary); }
+    .history-total { font-weight: 800; font-size: 1rem; color: var(--accent-hover); }
+    .history-meta { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; line-height: 1.4; word-break: break-word; }
+    .history-items { font-size: 0.84rem; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-bottom: 8px; word-break: break-word; }
+    .history-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-mini { padding: 6px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--text); }
+    .btn-mini.print { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-mini.edit { background: var(--edit-blue); color: #fff; border-color: var(--edit-blue); }
+    .btn-mini.otb-btn { background: var(--otb); color: #fff; border-color: var(--otb); }
+    .btn-mini.resolve { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-mini.reopen { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+    .btn-mini.del { color: var(--danger); border-color: #fecaca; margin-left: auto; }
+
+    .header-fields-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 8px; margin-bottom: 8px; }
+    .header-field-row { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr) 34px; gap: 6px; align-items: center; margin-top: 6px; }
+    .menu-editor-search-box { background: #eef2ff; border: 2px solid #c7d2fe; border-radius: 10px; padding: 10px 12px; margin-bottom: 18px; }
+    .menu-editor-search-box label { display: block; font-size: 0.78rem; font-weight: 800; color: var(--primary); margin-bottom: 6px; letter-spacing: 0.2px; }
+    .menu-editor-search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .menu-editor-items-divider { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+
+    .editor-item-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 14px; background: #f8fafc; }
+    .editor-top-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .editor-name-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 6px; }
+    .editor-meta-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 8px; }
+    .option-fields-box { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+    .option-field-block { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin-top: 8px; }
+    .option-field-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .option-tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .option-tag { display: inline-flex; align-items: center; gap: 5px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 3px 8px; border-radius: 99px; font-size: 0.76rem; font-weight: 700; }
+    .option-tag button { background: none; border: none; color: #92400e; font-weight: 800; cursor: pointer; font-size: 0.85rem; line-height: 1; }
+    .portion-editor-box { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+    .portion-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) 34px; gap: 6px; align-items: center; margin-top: 6px; }
+    .portion-add-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) auto; gap: 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+
+    .photo-upload-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+    .thumb-preview { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #e2e8f0; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0; }
+    .upload-btn-label { display: inline-block; background: var(--primary); color: #fff; padding: 7px 11px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .clear-photo-btn { background: none; border: 1px solid var(--danger); color: var(--danger); padding: 6px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+
+    .mobile-cart-bar { position: fixed; bottom: 0; left: 0; right: 0; width: 100%; background: var(--primary); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; z-index: 25; box-shadow: 0 -2px 10px rgba(0,0,0,0.15); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #fff; border-radius: var(--radius); width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; padding: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+    .modal h3 { margin-bottom: 12px; font-size: 1.08rem; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    .option-pills { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; max-height: 230px; overflow-y: auto; }
+    .choice-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); gap: 8px; }
+    .pill { border: 1px solid var(--border); border-radius: 8px; padding: 10px 6px; text-align: center; cursor: pointer; background: #f8fafc; font-size: 0.86rem; }
+    .pill.selected { border-color: var(--accent); background: #fffbeb; font-weight: 700; color: var(--primary); }
+    .pill-price { display: block; font-size: 0.78rem; color: var(--accent-hover); margin-top: 2px; }
+    .modal-sub-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; display: none; flex-direction: column; gap: 8px; }
+    .modal-sub-box.open { display: flex; }
+    .confirm-summary-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 12px; font-size: 0.85rem; line-height: 1.45; }
+    .receipt-action-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+    .receipt-action-row .btn-primary { margin-top: 0; padding: 12px 8px; font-size: 0.9rem; }
+    .btn-share { background: #0f766e; }
+    .btn-share:hover { background: #115e59; }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    .pos-section.hidden { display: none; }
+
+    #receipt-preview { font-family: "Courier New", Courier, monospace; background: #fff; color: #000; padding: 12px; border: 1px dashed #94a3b8; font-size: 13px; line-height: 1.35; width: 100%; max-width: 300px; margin: 0 auto; }
+    .r-center { text-align: center; }
+    .r-bold { font-weight: bold; }
+    .r-divider { border-top: 1px dashed #000; margin: 6px 0; }
+    .r-row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+
+    @media print {
+      @page { size: 80mm auto; margin: 0; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; }
+      body > *:not(#receipt-modal) { display: none !important; }
+      #receipt-modal { position: static !important; display: block !important; background: none !important; padding: 0 !important; margin: 0 !important; }
+      #receipt-modal .modal { box-shadow: none !important; padding: 0 !important; margin: 0 !important; max-width: none !important; max-height: none !important; overflow: visible !important; }
+      #receipt-modal h3, #receipt-modal button { display: none !important; }
+      #receipt-print-zone, #receipt-preview { width: 72mm !important; max-width: 72mm !important; padding: 2mm !important; margin: 0 !important; border: none !important; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1>POS Menu Editor</h1>
-    <p id="status">Loading menu...</p>
-    <ul id="menu-list"></ul>
 
-    <section>
-      <div class="section-head">
-        <h2>Requests</h2>
-        <button id="toggle-history-btn" type="button" aria-pressed="false">Show history</button>
-        <button id="refresh-requests-btn" type="button">Refresh</button>
+<div id="splash-screen">
+  <img src="../icon-512.png" alt="Ramila's Catering POS" class="splash-avatar" onerror="this.style.display='none'" />
+  <div class="splash-title" id="splash-biz-name">Ramila's Catering POS</div>
+  <div class="splash-sub">Preparing kitchen register...</div>
+</div>
+
+<header>
+  <h1 id="biz-title">Ramila's Catering POS</h1>
+  <div class="header-actions">
+    <button class="btn-sm active" id="tab-pos" onclick="switchTab('pos')">Register</button>
+    <button class="btn-sm" id="tab-history" onclick="switchTab('history')">Orders (<span id="open-orders-badge">0</span>)</button>
+    <button class="btn-sm" id="tab-prep" onclick="switchTab('prep')">Prep</button>
+    <button class="btn-sm" id="tab-customers" onclick="switchTab('customers')">Customers</button>
+    <button class="btn-sm" id="tab-sales" onclick="switchTab('sales')">Sales</button>
+    <button class="btn-sm" id="tab-edit" onclick="switchTab('edit')">Settings</button>
+  </div>
+</header>
+
+<!-- POS REGISTER VIEW -->
+<div class="container pos-section" id="pos-view">
+  <div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+      <h2 style="font-size:1rem;">Menu Items</h2>
+      <button class="btn-sm" style="background:var(--primary);" onclick="openCustomItemModal()">+ Custom Dish</button>
+    </div>
+
+    <input type="search" id="menu-search" class="menu-search-input" placeholder="Search dishes (e.g., Pancit, Adobo, Lumpia, Kare Kare)..." oninput="renderMenu()" />
+    <div class="category-bar" id="register-category-bar"></div>
+    <div id="menu-sections-wrap"></div>
+  </div>
+
+  <div class="panel" id="cart-panel">
+    <h2>
+      <span id="order-panel-title">Current Order</span>
+      <button onclick="clearCart()" id="clear-order-btn" style="background:none;border:none;color:var(--danger);font-size:0.8rem;cursor:pointer;">Clear</button>
+    </h2>
+
+    <div class="edit-banner" id="edit-mode-banner">
+      <span>✏️ Editing saved order</span>
+      <button type="button" onclick="cancelEditOrder()" style="background:#fff;border:1px solid #93c5fd;color:#1e40af;padding:4px 8px;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Cancel Edit</button>
+    </div>
+
+    <div class="order-meta-grid">
+      <div class="field-wrap">
+        <label>Order Type</label>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn active" id="btn-pickup" onclick="setOrderType('Pickup')">Pickup</button>
+          <button type="button" class="toggle-btn" id="btn-delivery" onclick="setOrderType('Delivery')">Delivery</button>
+        </div>
       </div>
-      <p id="requests-status">Loading requests...</p>
-      <ul id="requests-list"></ul>
-    </section>
 
-    <section>
-      <div class="section-head">
-        <h2>Orders</h2>
-        <button id="toggle-unprinted-btn" type="button" aria-pressed="false">Unprinted only</button>
-        <button id="refresh-orders-btn" type="button">Refresh</button>
+      <div class="field-wrap">
+        <label>Uber?</label>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn active" id="btn-uber-no" onclick="setUber('No')">No</button>
+          <button type="button" class="toggle-btn uber-yes" id="btn-uber-yes" onclick="setUber('Yes')">Yes</button>
+        </div>
       </div>
-      <p id="orders-status">Loading orders...</p>
-      <ul id="orders-list"></ul>
-    </section>
-  </main>
 
-  <script src="../shared/config.js"></script>
-  <script type="module">
-    import { loadMenuItems, setMenuItemAvailability } from "../shared/menu-sync.js";
+      <div class="field-wrap">
+        <label>Customer Name</label>
+        <input type="text" id="cust-name" placeholder="Full Name" />
+      </div>
 
-    const statusEl = document.getElementById("status");
-    const listEl = document.getElementById("menu-list");
-    const requestsStatusEl = document.getElementById("requests-status");
-    const requestsListEl = document.getElementById("requests-list");
-    const toggleHistoryBtn = document.getElementById("toggle-history-btn");
-    const refreshRequestsBtn = document.getElementById("refresh-requests-btn");
-    const toggleUnprintedBtn = document.getElementById("toggle-unprinted-btn");
-    const refreshOrdersBtn = document.getElementById("refresh-orders-btn");
-    const ordersStatusEl = document.getElementById("orders-status");
-    const ordersListEl = document.getElementById("orders-list");
+      <div class="field-wrap">
+        <label>Phone Number</label>
+        <input type="tel" id="cust-phone" placeholder="(555) 555-5555" oninput="handlePhoneInput(this)" />
+      </div>
 
-    let cachedRequests = [];
-    let cachedOrders = [];
-    let showHistory = false;
-    let unprintedOnly = false;
+      <div class="field-wrap full">
+        <label id="schedule-group-label">Pickup Schedule (Date, Day &amp; Exact Time)</label>
+        <div class="schedule-grid">
+          <div class="field-wrap date-col">
+            <label>Date</label>
+            <input type="date" id="cust-date" onchange="updateDayOfWeek()" />
+          </div>
+          <div class="field-wrap">
+            <label>Day</label>
+            <input type="text" id="cust-day" class="day-readonly" readonly placeholder="—" />
+          </div>
+          <div class="field-wrap">
+            <label>Exact Time</label>
+            <input type="time" id="cust-time" />
+          </div>
+        </div>
+      </div>
 
-    function getSupabaseConfig() {
-      const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
-      return {
-        supabaseUrl,
-        supabaseAnonKey,
-        requestsTable: tables.orderRequests || "order_requests",
-        ordersTable: tables.orders || "orders"
-      };
-    }
+      <div class="field-wrap">
+        <label>Special Instructions?</label>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn active" id="btn-spec-no" onclick="setHasSpecialInstructions('No')">No</button>
+          <button type="button" class="toggle-btn" id="btn-spec-yes" onclick="setHasSpecialInstructions('Yes')">Yes</button>
+        </div>
+      </div>
 
-    function buildHeaders(supabaseAnonKey, extra = {}) {
-      return {
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${supabaseAnonKey}`,
-        "Content-Type": "application/json",
-        ...extra
-      };
-    }
+      <div class="field-wrap">
+        <label>Prepaid?</label>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn active" id="btn-prepaid-no" onclick="setIsPrepaid('No')">No</button>
+          <button type="button" class="toggle-btn prepaid-yes" id="btn-prepaid-yes" onclick="setIsPrepaid('Yes')">Yes</button>
+        </div>
+      </div>
 
-    function computeOrderTotal(items) {
-      if (!Array.isArray(items)) return 0;
-      return items.reduce((sum, item) => {
-        const qty = Number(item?.qty ?? 1) || 1;
-        const price = Number(item?.unit_price ?? item?.price ?? 0) || 0;
-        return sum + qty * price;
-      }, 0);
-    }
+      <div class="field-wrap full" id="special-instructions-wrap" style="display:none;">
+        <label>Order Special Instructions</label>
+        <textarea id="order-special-instructions" rows="2" placeholder="e.g., Extra serving spoons, call upon arrival, nut allergy..."></textarea>
+      </div>
 
-    function createStatusBadge(status) {
-      const normalized = ["accepted", "rejected", "cancelled"].includes(status) ? status : "pending";
-      const badge = document.createElement("span");
-      badge.className = `badge ${normalized}`; badge.textContent = normalized; return badge; }  function formatOrderTicket(row) { const items = Array.isArray(row.items) ? row.items : []; const matchedRequest = row.request_id ? cachedRequests.find((req) => String(req.id) === String(row.request_id)) : null; const customerContact = matchedRequest?.customer_contact \vert{}\vert{} row.customer_contact \vert{}\vert{} ""; const notes = matchedRequest?.notes \vert{}\vert{} row.notes \vert{}\vert{} ""; const lines = [ "PROJECT OUTREACH", `Customer: ${row.customer_name || "Customer"}`
-      ];
-      if (customerContact) lines.push(`Contact: ${customerContact}`); lines.push( `Status: ${(row.status || "accepted").toUpperCase()}`,
-        `Order ID: ${String(row.id || "").slice(0, 8)}`,
-        "----------------",
-        ...items.map((i) => `${Number(i?.qty ?? 1) \vert{}\vert{} 1}x ${i?.name || i?.item_id || "Item"}`),
-        "----------------"
-      );
-      if (notes) lines.push(`Notes: ${notes}`); lines.push(`Total: $${Number(row.total \vert{}\vert{} 0).toFixed(2)}`); return lines.join("\n"); }  async function toggleAvailability(item, buttonEl, labelEl) { const nextState = !item.is_available; buttonEl.disabled = true; try { await setMenuItemAvailability(item.id, nextState); item.is_available = nextState; const stateText = nextState ? "Available" : "Hidden"; labelEl.textContent = `${item.name || item.id} — ${stateText} `; buttonEl.textContent = nextState ? "Hide" : "Make Available"; } catch (err) { statusEl.textContent = err.message; } finally { buttonEl.disabled = false; } }  async function updateRequestStatus(requestId, nextStatus) { const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig(); const res = await fetch(`${supabaseUrl}/rest/v1/${requestsTable}?id=eq.${encodeURIComponent(requestId)}`, {
+      <div class="sub-box" id="prepaid-box">
+        <div class="sub-box-title">Prepayment Details</div>
+        <div class="prepaid-row">
+          <div class="field-wrap">
+            <label>Amount ($)</label>
+            <input type="text" inputmode="decimal" id="prepaid-amount" placeholder="0.00" oninput="renderCart()" onblur="finalizeMoneyField(this, true)" onkeydown="handleMoneyEnter(event, this, true)" />
+          </div>
+          <div class="field-wrap">
+            <label>Payment Type</label>
+            <select id="prepaid-type" onchange="renderCart()">
+              <option value="Zelle">Zelle</option>
+              <option value="Venmo">Venmo</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+              <option value="Cash App">Cash App</option>
+              <option value="Check">Check</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-wrap full">
+        <label>Final Payment?</label>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn active" id="btn-final-no" onclick="setHasFinalPayment('No')">No</button>
+          <button type="button" class="toggle-btn prepaid-yes" id="btn-final-yes" onclick="setHasFinalPayment('Yes')">Yes</button>
+        </div>
+      </div>
+
+      <div class="sub-box" id="final-payment-box">
+        <div class="sub-box-title">Final Payment Details</div>
+        <div class="prepaid-row">
+          <div class="field-wrap">
+            <label>Final Payment ($)</label>
+            <input type="text" inputmode="decimal" id="final-payment-amount" placeholder="0.00" oninput="renderCart()" onblur="finalizeMoneyField(this, true)" onkeydown="handleMoneyEnter(event, this, true)" />
+          </div>
+          <div class="field-wrap">
+            <label>Payment Method</label>
+            <select id="final-payment-type" onchange="renderCart()">
+              <option value="Zelle">Zelle</option>
+              <option value="Venmo">Venmo</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+              <option value="Cash App">Cash App</option>
+              <option value="Check">Check</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-box" id="delivery-address-box">
+        <div class="sub-box-title">Delivery Address</div>
+        <div class="field-wrap">
+          <label>Street Address</label>
+          <input type="text" id="del-street" placeholder="1234 N Main St, Apt 5" />
+        </div>
+        <div class="addr-city-row">
+          <div class="field-wrap"><label>City</label><input type="text" id="del-city" placeholder="Phoenix" /></div>
+          <div class="field-wrap"><label>State</label><input type="text" id="del-state" value="AZ" maxlength="2" style="text-transform:uppercase; text-align:center; font-weight:600;" /></div>
+          <div class="field-wrap"><label>ZIP Code</label><input type="text" id="del-zip" inputmode="numeric" maxlength="10" placeholder="85001" /></div>
+        </div>
+        <div class="gate-row">
+          <div class="field-wrap">
+            <label>Gate Code?</label>
+            <div class="toggle-group">
+              <button type="button" class="toggle-btn active" id="btn-gate-no" onclick="setHasGateCode('No')">No</button>
+              <button type="button" class="toggle-btn" id="btn-gate-yes" onclick="setHasGateCode('Yes')">Yes</button>
+            </div>
+          </div>
+          <div class="field-wrap" id="gate-code-input-wrap" style="display:none;">
+            <label>Gate Code #</label>
+            <input type="text" id="del-gate-code" placeholder="e.g., #1234" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cart-list" id="cart-list">
+      <div style="text-align:center; color:var(--muted); padding:24px 0; font-size:0.9rem;">Tap a dish to add to order</div>
+    </div>
+
+    <div class="totals">
+      <div class="total-row"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
+      <div class="total-row"><span>Tax (%)</span><input type="number" id="tax-rate" value="0" min="0" max="25" step="0.1" style="width:75px; padding:4px 6px; text-align:right;" onchange="renderCart()" /></div>
+      <div class="total-row"><span>Delivery / Fee ($)</span><input type="text" inputmode="decimal" id="delivery-fee" value="0.00" style="width:82px; padding:4px 6px; text-align:right;" onfocus="clearZeroOnFocus(this)" oninput="renderCart()" onblur="finalizeMoneyField(this, false)" onkeydown="handleMoneyEnter(event, this, false)" /></div>
+      <div class="total-row"><span>Tip ($)</span><input type="text" inputmode="decimal" id="tip-amount" value="0.00" style="width:82px; padding:4px 6px; text-align:right;" onfocus="clearZeroOnFocus(this)" oninput="renderCart()" onblur="finalizeMoneyField(this, false)" onkeydown="handleMoneyEnter(event, this, false)" /></div>
+      <div class="total-row" id="order-total-row" style="display:none; font-weight:700;"><span>Order Total</span><span id="gross-total">$0.00</span></div>
+      <div class="total-row prepaid-line" id="prepaid-summary-row" style="display:none;"><span id="prepaid-summary-label">Less Prepaid</span><span id="prepaid-summary-val">-$0.00</span></div>
+      <div class="total-row prepaid-line" id="final-summary-row" style="display:none;"><span id="final-summary-label">Less Final Payment</span><span id="final-summary-val">-$0.00</span></div>
+      <div class="total-row grand"><span id="grand-total-label">Total Due</span><span id="grand-total">$0.00</span></div>
+    </div>
+
+    <button class="btn-primary" id="submit-order-btn" onclick="completeAndPrintOrder()">Save Order &amp; Print Receipt</button>
+  </div>
+</div>
+
+<!-- ORDERS VIEW (ONLINE REQUESTS + OPEN / OTB / CLOSED / ALL) -->
+<div class="container view-section" id="history-view" style="max-width:750px;">
+  <div class="panel">
+    <h2>
+      <span>Orders</span>
+      <span style="font-size:0.8rem; color:var(--muted);" id="history-summary">0 orders</span>
+    </h2>
+
+    <div class="requests-box">
+      <div class="requests-head">
+        <h3>Online Order Requests</h3>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-mini" id="toggle-requests-history-btn" onclick="toggleOnlineRequestsHistory()">Show history</button>
+          <button type="button" class="btn-mini print" id="refresh-online-btn" onclick="syncSupabaseNow()">Refresh</button>
+        </div>
+      </div>
+      <div id="online-requests-status" style="font-size:0.8rem; color:#92400e;">Loading requests...</div>
+      <div id="online-requests-list"></div>
+    </div>
+
+    <div class="order-status-tabs">
+      <button type="button" class="status-tab-btn open-tab active" id="status-tab-open" onclick="setOrderStatusFilter('OPEN')">Open (<span id="count-open-orders">0</span>)</button>
+      <button type="button" class="status-tab-btn otb-tab" id="status-tab-otb" onclick="setOrderStatusFilter('OTB')">OTB (<span id="count-otb-orders">0</span>)</button>
+      <button type="button" class="status-tab-btn closed-tab" id="status-tab-closed" onclick="setOrderStatusFilter('CLOSED')">Closed (<span id="count-closed-orders">0</span>)</button>
+      <button type="button" class="status-tab-btn" id="status-tab-all" onclick="setOrderStatusFilter('ALL')">All (<span id="count-all-orders">0</span>)</button>
+    </div>
+
+    <div class="history-search-row">
+      <input type="search" id="txn-search" placeholder="Search customer, date, options, address, dish..." oninput="renderHistory()" />
+      <select id="txn-filter" onchange="renderHistory()">
+        <option value="ALL">All Types</option>
+        <option value="Pickup">Pickup</option>
+        <option value="Delivery">Delivery</option>
+        <option value="Uber">Uber Only</option>
+        <option value="Prepaid">Prepaid Only</option>
+      </select>
+    </div>
+
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<!-- PREP VIEW -->
+<div class="container view-section" id="prep-view" style="max-width:760px;">
+  <div class="panel">
+    <h2><span>Kitchen Prep List</span><span style="font-size:0.8rem; color:var(--muted);" id="prep-date-heading">Select Date</span></h2>
+    <div class="prep-date-box">
+      <div class="prep-date-row">
+        <div class="field-wrap"><label for="prep-date-input">Select Scheduled Order Date</label><input type="date" id="prep-date-input" onchange="renderPrep()" /></div>
+        <button type="button" class="btn-mini" style="padding:8px 10px;" onclick="setPrepToday()">Today</button>
+        <button type="button" class="btn-mini print" style="padding:8px 12px;" onclick="printPrepList()">🖨️ Print Prep</button>
+      </div>
+      <div class="prep-scheduled-dates" id="prep-scheduled-chips"></div>
+    </div>
+    <div class="prep-summary-banner" id="prep-summary-banner">
+      <span id="prep-total-dishes-label">Total Dishes to Make: 0</span>
+      <span id="prep-orders-count-label" style="font-size:0.78rem;">From 0 orders (all statuses)</span>
+    </div>
+    <div id="prep-list-wrap"></div>
+  </div>
+</div>
+
+<!-- CUSTOMERS VIEW -->
+<div class="container view-section" id="customers-view" style="max-width:820px;">
+  <div class="panel">
+    <h2><span>Customers (Tracked by Phone)</span><span style="font-size:0.8rem; color:var(--muted);" id="cust-directory-count">0 customers</span></h2>
+    <div class="cust-filter-row">
+      <div class="field-wrap"><label for="cust-year-select">Timeframe</label><select id="cust-year-select" onchange="renderCustomers()"></select></div>
+      <div class="field-wrap"><label for="cust-search-input">Search Customer</label><input type="search" id="cust-search-input" placeholder="Search by name or phone number..." oninput="renderCustomers()" /></div>
+    </div>
+    <div class="leaderboard-grid">
+      <div class="leaderboard-card"><div class="leaderboard-title"><span>Top 10 by Dollars Spent</span><span style="font-size:0.72rem; color:var(--muted);">Spend</span></div><div id="top-spend-list"></div></div>
+      <div class="leaderboard-card"><div class="leaderboard-title"><span>Top 10 by Orders</span><span style="font-size:0.72rem; color:var(--muted);">Orders</span></div><div id="top-orders-list"></div></div>
+    </div>
+    <h3 style="font-size:0.92rem; margin-bottom:8px; color:var(--primary);">All Customers</h3>
+    <div id="customer-directory-list"></div>
+  </div>
+</div>
+
+<!-- SALES VIEW -->
+<div class="container view-section" id="sales-view" style="max-width:800px;">
+  <div class="panel" style="margin-bottom:16px;">
+    <h2><span>Sales &amp; Dish Trends</span><span style="font-size:0.8rem; color:var(--muted);" id="sales-scope-label">Day to Day</span></h2>
+    <div class="timeframe-bar">
+      <button type="button" class="tf-btn active" id="tf-day" onclick="setSalesTimeframe('day')">Day</button>
+      <button type="button" class="tf-btn" id="tf-week" onclick="setSalesTimeframe('week')">Week</button>
+      <button type="button" class="tf-btn" id="tf-month" onclick="setSalesTimeframe('month')">Month</button>
+      <button type="button" class="tf-btn" id="tf-year" onclick="setSalesTimeframe('year')">Year</button>
+      <button type="button" class="tf-btn" id="tf-all" onclick="setSalesTimeframe('all')">All Time</button>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="display:block; font-size:0.75rem; font-weight:700; color:var(--muted); margin-bottom:4px;">Filter Dish Breakdown by Specific Period:</label>
+      <select id="sales-period-select" onchange="renderSales()"></select>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Gross Sales</div><div class="kpi-val" id="kpi-rev">$0.00</div><div class="kpi-sub" id="kpi-avg">Avg $0.00 / order</div></div>
+      <div class="kpi-card"><div class="kpi-label">Orders</div><div class="kpi-val" id="kpi-orders">0</div><div class="kpi-sub" id="kpi-items">0 trays/items sold</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pickup / Delivery</div><div class="kpi-val" id="kpi-split">0 / 0</div><div class="kpi-sub" id="kpi-uber">Uber: 0 orders</div></div>
+      <div class="kpi-card"><div class="kpi-label">Top Dish</div><div class="kpi-val" id="kpi-top-dish" style="font-size:0.95rem;">—</div><div class="kpi-sub" id="kpi-top-qty">0 sold</div></div>
+    </div>
+    <h3 style="font-size:0.95rem; margin-bottom:8px; color:var(--primary);">Dishes Sold &amp; Quantities</h3>
+    <div id="dish-trends-list" style="margin-bottom:18px;"></div>
+    <h3 style="font-size:0.95rem; margin-bottom:8px; color:var(--primary);" id="period-breakdown-title">Period-by-Period Sales</h3>
+    <div id="period-breakdown-list"></div>
+  </div>
+</div>
+
+<!-- SETTINGS VIEW -->
+<div class="container view-section" id="edit-view" style="max-width:740px;">
+  <div class="panel" style="margin-bottom:16px;">
+    <h2>Business Receipt Header</h2>
+    <div class="form-group"><label>Business Name</label><input type="text" id="cfg-name" placeholder="e.g., Ramila's Catering POS" /></div>
+    <div class="form-group"><label>Phone / Subtitle / Footer Note</label><input type="text" id="cfg-sub" placeholder="e.g., Thank you for your order!" /></div>
+    <div class="header-fields-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span style="font-size:0.78rem; font-weight:700; color:var(--primary);">Additional Receipt Header Fields</span>
+        <button type="button" class="btn-mini print" style="padding:5px 9px;" onclick="addHeaderField()">+ Add Field</button>
+      </div>
+      <div id="header-fields-list"></div>
+    </div>
+    <button class="btn-primary" style="margin-top:4px;" onclick="saveSettings()">Save Business Info</button>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px;">
+    <h2>Sync &amp; Backup (Menu + Transactions)</h2>
+    <div class="backup-grid">
+      <button type="button" class="btn-backup" onclick="exportBackup()">⬇️ Export Backup</button>
+      <label class="btn-backup import">⬆️ Import Backup <input type="file" accept=".json,application/json" style="display:none;" onchange="importBackup(this)" /></label>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2><span>Menu Items, Portions &amp; Photos</span><button type="button" class="btn-sm" style="background:var(--success); border-color:var(--success);" onclick="openNewMenuItemModal()">+ Add New Menu Item</button></h2>
+    <div class="menu-editor-search-box">
+      <label for="editor-search">🔍 Search &amp; Filter Menu Editor</label>
+      <div class="menu-editor-search-controls">
+        <input type="search" id="editor-search" placeholder="Type dish name to search menu..." oninput="renderEditor()" />
+        <select id="editor-cat-filter" onchange="renderEditor()"></select>
+      </div>
+    </div>
+    <div class="menu-editor-items-divider">Menu Items</div>
+    <div id="editor-list"></div>
+  </div>
+</div>
+
+<!-- MOBILE BAR & MODALS -->
+<div class="mobile-cart-bar" id="mobile-bar" onclick="document.getElementById('cart-panel').scrollIntoView({behavior:'smooth'})">
+  <div><div style="font-size:0.78rem; opacity:0.85;"><span id="mobile-count">0</span> items in order</div><div style="font-weight:800; font-size:1.05rem;" id="mobile-total">$0.00</div></div>
+  <div style="background:var(--accent); padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.9rem;">View Order ↑</div>
+</div>
+
+<div class="modal-backdrop" id="confirm-menu-change-modal">
+  <div class="modal">
+    <h3>Confirm Menu Item Change</h3>
+    <div class="confirm-summary-box" id="confirm-change-summary"></div>
+    <button class="btn-primary" id="confirm-change-yes-btn">Confirm &amp; Save Change</button>
+    <button class="btn-secondary" id="confirm-change-cancel-btn">Cancel (Keep Previous)</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="new-menu-item-modal">
+  <div class="modal">
+    <h3>Add New Menu Item</h3>
+    <div class="form-group"><label>Dish Name</label><input type="text" id="new-dish-name" /></div>
+    <div style="display:grid; grid-template-columns: 64px minmax(0, 1fr); gap:8px;" class="form-group">
+      <div><label>Icon</label><input type="text" id="new-dish-emoji" value="🍽️" maxlength="4" style="text-align:center;" /></div>
+      <div><label>Category</label><select id="new-dish-category"></select></div>
+    </div>
+    <div class="form-group"><label>Portion Type</label><select id="new-dish-portion-type"><option value="Trays">Trays</option><option value="Pieces">Pieces</option><option value="lbs">lbs</option></select></div>
+    <div class="option-fields-box" style="margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-size:0.78rem; font-weight:700;">Option Fields</span><button type="button" class="btn-mini print" onclick="addNewDishOptionField()">+ Add Field</button></div>
+      <div id="new-dish-option-fields"></div>
+    </div>
+    <button class="btn-primary" onclick="confirmNewMenuItem()">Create Menu Item</button>
+    <button class="btn-secondary" onclick="closeModal('new-menu-item-modal')">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="item-modal">
+  <div class="modal">
+    <h3 id="modal-item-name">Dish Name</h3>
+    <div id="modal-dynamic-option-fields"></div>
+    <div class="form-group"><label id="modal-variant-label">Select Portion</label><div class="option-pills" id="modal-variants"></div></div>
+    <div class="form-group"><label>Quantity</label><input type="number" id="modal-qty" value="1" min="1" max="50" /></div>
+    <div class="form-group"><label>Special Requests?</label><div class="toggle-group"><button type="button" class="toggle-btn active" id="btn-modal-req-no" onclick="setModalHasRequest('No')">No</button><button type="button" class="toggle-btn" id="btn-modal-req-yes" onclick="setModalHasRequest('Yes')">Yes</button></div></div>
+    <div class="modal-sub-box" id="modal-req-box">
+      <div class="field-wrap"><label>Special Request Instructions</label><textarea id="modal-note" rows="2"></textarea></div>
+      <div class="field-wrap"><label>Additional Charge ($)</label><input type="text" inputmode="decimal" id="modal-extra-charge" placeholder="0.00" onfocus="clearZeroOnFocus(this)" onblur="finalizeMoneyField(this, true)" onkeydown="handleMoneyEnter(event, this, true)" /></div>
+    </div>
+    <button class="btn-primary" onclick="confirmAddItem()">Add to Order</button>
+    <button class="btn-secondary" onclick="closeModal('item-modal')">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="custom-modal">
+  <div class="modal">
+    <h3>Add Custom One-Off Dish</h3>
+    <div class="form-group"><label>Dish Name</label><input type="text" id="custom-name" /></div>
+    <div class="form-group"><label>Price ($)</label><input type="text" inputmode="decimal" id="custom-price" placeholder="45.00" onfocus="clearZeroOnFocus(this)" onblur="finalizeMoneyField(this, true)" onkeydown="handleMoneyEnter(event, this, true)" /></div>
+    <div class="form-group"><label>Quantity</label><input type="number" id="custom-qty" value="1" min="1" /></div>
+    <div class="form-group"><label>Special Requests?</label><div class="toggle-group"><button type="button" class="toggle-btn active" id="btn-custom-req-no" onclick="setCustomHasRequest('No')">No</button><button type="button" class="toggle-btn" id="btn-custom-req-yes" onclick="setCustomHasRequest('Yes')">Yes</button></div></div>
+    <div class="modal-sub-box" id="custom-req-box">
+      <div class="field-wrap"><label>Special Request Instructions</label><textarea id="custom-note" rows="2"></textarea></div>
+      <div class="field-wrap"><label>Additional Charge ($)</label><input type="text" inputmode="decimal" id="custom-extra-charge" placeholder="0.00" onfocus="clearZeroOnFocus(this)" onblur="finalizeMoneyField(this, true)" onkeydown="handleMoneyEnter(event, this, true)" /></div>
+    </div>
+    <button class="btn-primary" onclick="confirmCustomItem()">Add Custom Item</button>
+    <button class="btn-secondary" onclick="closeModal('custom-modal')">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="receipt-modal">
+  <div class="modal">
+    <h3 id="receipt-modal-title">Receipt Saved</h3>
+    <div id="receipt-print-zone"><div id="receipt-preview"></div></div>
+    <div class="receipt-action-row">
+      <button class="btn-primary" onclick="window.print()">🖨️ Print</button>
+      <button class="btn-primary btn-share" id="share-receipt-btn" onclick="shareReceiptImage()">📤 Share</button>
+    </div>
+    <button class="btn-secondary" onclick="closeModal('receipt-modal')">Done / Close</button>
+  </div>
+</div>
+
+<script src="../shared/config.js"></script>
+<script>
+  const ORDER_STATUSES = ["Open", "OTB", "Closed"];
+  const CATEGORIES = ["Beef", "Pork", "Chicken", "Seafood", "Noodles", "Vegetables", "BBQ", "Street Food", "Rice", "Appetizer", "Dessert", "Beverage", "Extras"];
+  const PORTION_TYPES = ["Trays", "Pieces", "lbs"];
+  const STANDARD_PROTEINS = ["Pork", "Chicken", "Beef", "Squid", "Shrimp", "Fish", "Tilapia", "Pompano", "Vegetable", "Gata", "Alamang", "Bagoong", "Ginisa", "Ube Cheese", "Pandan Cheese", "Plain Cheese", "Original", "Pandan", "Ube", "Mango", "Strawberry", "Avocado", "Peach", "Cheese Topping", "Coconut Topping", "Latik Topping"];
+  const STANDARD_NOODLES = ["Bihon", "Miki Bihon", "Canton", "Palabok", "Sotanghon", "Udon", "Yakisoba", "Misua", "Mami"];
+  const PORTION_PRESETS = {
+    Trays: [{ label: "Small Tray", price: 38 }, { label: "Medium Tray", price: 70 }, { label: "Half Tray", price: 55 }, { label: "Large Tray", price: 85 }, { label: "Full Tray", price: 140 }, { label: "8x8 Tray", price: 28 }, { label: "Single Tray", price: 30 }],
+    Pieces: [{ label: "Per Piece", price: 2 }, { label: "Per Loaf", price: 15 }, { label: "1 Order / Pack", price: 15 }, { label: "4 Pieces", price: 5 }, { label: "10 Pieces", price: 30 }, { label: "12 Pieces", price: 35 }, { label: "20 Pieces", price: 30 }, { label: "25 Pieces", price: 25 }, { label: "30 Pieces", price: 30 }, { label: "40 Pieces", price: 30 }, { label: "50 Pieces", price: 45 }, { label: "60 Pieces", price: 108 }, { label: "70 Pieces", price: 125 }, { label: "75 Pieces", price: 65 }, { label: "80 Pieces", price: 142 }, { label: "90 Pieces", price: 160 }, { label: "100 Pieces", price: 85 }],
+    lbs: [{ label: "1 lb", price: 16 }, { label: "2 lbs", price: 32 }, { label: "3 lbs", price: 48 }, { label: "4 lbs", price: 64 }, { label: "5 lbs", price: 80 }, { label: "6 lbs", price: 96 }, { label: "7 lbs", price: 112 }, { label: "8 lbs", price: 128 }, { label: "Half Slab (6-7 lbs)", price: 75 }, { label: "Full Slab (12-13 lbs)", price: 140 }]
+  };
+  const NEW_PORTION_DEFAULTS = {
+    Trays: [{ label: "Small Tray", price: 38 }, { label: "Medium Tray", price: 70 }, { label: "Full Tray", price: 140 }],
+    Pieces: [{ label: "25 Pieces", price: 25 }, { label: "50 Pieces", price: 45 }],
+    lbs: [{ label: "1 lb", price: 16 }, { label: "2 lbs", price: 32 }, { label: "3 lbs", price: 48 }, { label: "4 lbs", price: 64 }, { label: "5 lbs", price: 80 }]
+  };
+  const DEFAULT_MENU = [
+    { id: "adobo", name: "Adobo", category: "Pork", emoji: "🍲", photo: "", optionFields: [{ fieldKind: "protein", customLabel: "", choices: ["Pork", "Chicken", "Beef", "Squid"] }], portionType: "Trays", variants: [{ label: "Small Tray", price: 35 }, { label: "Half Tray", price: 55 }, { label: "Full Tray", price: 95 }] },
+    { id: "bagnet", name: "Bagnet", category: "Pork", emoji: "🥩", photo: "", optionFields: [], portionType: "lbs", variants: [{ label: "1 lb", price: 18 }, { label: "2 lbs", price: 35 }, { label: "3 lbs", price: 52 }, { label: "4 lbs", price: 68 }, { label: "5 lbs", price: 85 }, { label: "6 lbs", price: 100 }, { label: "7 lbs", price: 115 }, { label: "8 lbs", price: 130 }] },
+    { id: "pancit", name: "Pancit", category: "Noodles", emoji: "🍜", photo: "", optionFields: [{ fieldKind: "noodles", customLabel: "", choices: ["Bihon", "Miki Bihon", "Canton", "Palabok"] }], portionType: "Trays", variants: [{ label: "Small Tray", price: 35 }, { label: "Medium Tray", price: 65 }, { label: "Full Tray", price: 130 }] },
+    { id: "lumpia", name: "Lumpia", category: "Appetizer", emoji: "🥟", photo: "", optionFields: [{ fieldKind: "protein", customLabel: "", choices: ["Pork", "Chicken", "Beef"] }], portionType: "Pieces", variants: [{ label: "25 Pieces", price: 25 }, { label: "50 Pieces", price: 45 }, { label: "75 Pieces", price: 65 }, { label: "100 Pieces", price: 85 }] },
+    { id: "ube-halaya", name: "Ube Halaya", category: "Dessert", emoji: "🍠", photo: "", optionFields: [], portionType: "Trays", variants: [{ label: "Small Tray", price: 30 }, { label: "Medium Tray", price: 60 }, { label: "Full Tray", price: 120 }] },
+    { id: "cassava-cake", name: "Cassava Cake", category: "Dessert", emoji: "🍰", photo: "", optionFields: [], portionType: "Trays", variants: [{ label: "Small Tray", price: 30 }, { label: "Medium Tray", price: 60 }, { label: "Full Tray", price: 120 }] }
+  ];
+
+  // Keep the RFFS core helpers & state intact (abbreviated here only where unchanged from your pasted RFFS file)
+  function getTodayDateString() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; }
+  function clearZeroOnFocus(input) { if (input && ["0.00", "0"].includes(String(input.value || "").trim())) input.value = ""; }
+  function formatMoneyOnFinish(raw, allowEmpty) {
+    const str = String(raw ?? "").trim();
+    if (!str) return allowEmpty ? "" : "0.00";
+    const cleaned = str.replace(/[^0-9.]/g, "");
+    if (!cleaned) return allowEmpty ? "" : "0.00";
+    if (!cleaned.includes(".")) return `${Math.max(0, parseInt(cleaned, 10) || 0)}.00`;
+    const parts = cleaned.split(".");
+    const intPart = Math.max(0, parseInt(parts[0] || "0", 10) || 0);
+    const decPart = (parts[1] || "").slice(0, 2);
+    return decPart.length > 0 ? `${intPart}.${decPart}` : `${intPart}.00`;
+  }
+  function finalizeMoneyField(input, allowEmpty) { if (!input) return; const f = formatMoneyOnFinish(input.value, allowEmpty); if (input.value !== f) input.value = f; renderCart(); }
+  function handleMoneyEnter(e, input, allowEmpty) { if (e.key === "Enter") finalizeMoneyField(input, allowEmpty); }
+  function parseMoneyValue(raw) { const n = parseFloat(String(raw ?? "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : Math.max(0, n); }
+  function formatPhoneNumber(raw) {
+    let d = String(raw || "").replace(/\D/g, "").slice(0, 11);
+    if (!d) return "";
+    if (d.startsWith("1") && d.length > 10) { const r = d.slice(1); return r.length <= 3 ? `1 (${r}` : r.length <= 6 ? `1 (${r.slice(0,3)}) ${r.slice(3)}` : `1 (${r.slice(0,3)}) ${r.slice(3,6)}-${r.slice(6)}`; }
+    return d.length <= 3 ? `(${d}` : d.length <= 6 ? `(${d.slice(0,3)}) ${d.slice(3)}` : `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`;
+  }
+  function normalizePhoneKey(raw) { const d = String(raw || "").replace(/\D/g, ""); return d.length === 11 && d.startsWith("1") ? d.slice(1) : d; }
+  function handlePhoneInput(input) { const f = formatPhoneNumber(input.value); if (input.value !== f) input.value = f; }
+  function normalizeCategory(cat, fallback = "Pork") {
+    const def = (fallback && !["mains", "main"].includes(fallback.toLowerCase())) ? fallback : "Pork";
+    if (!cat) return def;
+    const lower = String(cat).trim().toLowerCase();
+    const match = CATEGORIES.find(c => c.toLowerCase() === lower);
+    if (match) return match;
+    if (lower === "desert" || lower === "desserts") return "Dessert";
+    if (lower === "seafoods") return "Seafood";
+    if (lower.startsWith("street food")) return "Street Food";
+    if (lower === "grilled") return "BBQ";
+    return def;
+  }
+  function normalizePortionType(rawType, variants) {
+    const lower = String(rawType || "").trim().toLowerCase();
+    if (lower.includes("tray")) return "Trays";
+    if (lower.includes("piece")) return "Pieces";
+    if (lower.includes("lb") || lower.includes("weight")) return "lbs";
+    const first = (variants?.[0]?.label || "").toLowerCase();
+    return (first.includes("piece") || first.includes("loaf") || first.includes("pack")) ? "Pieces" : (first.includes("lb") || first.includes("slab")) ? "lbs" : "Trays";
+  }
+  function normalizeOrderStatus(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    return s === "otb" ? "OTB" : ["closed", "close", "resolved"].includes(s) ? "Closed" : "Open";
+  }
+  function buildOptionFieldsFromLegacy(item) {
+    if (Array.isArray(item.optionFields)) return item.optionFields.map(f => ({ fieldKind: ["protein","noodles","custom"].includes(f.fieldKind) ? f.fieldKind : "protein", customLabel: f.fieldKind === "custom" ? String(f.customLabel || "").trim() : "", choices: Array.isArray(f.choices) ? f.choices.map(String).filter(Boolean) : [] }));
+    const fields = [];
+    if (Array.isArray(item.proteins) && item.proteins.length) fields.push({ fieldKind: "protein", customLabel: "", choices: [...item.proteins] });
+    if (Array.isArray(item.noodles) && item.noodles.length) fields.push({ fieldKind: "noodles", customLabel: "", choices: [...item.noodles] });
+    return fields;
+  }
+  function getOptionFieldTitle(field) { return !field ? "Option" : field.fieldKind === "protein" ? "Protein" : field.fieldKind === "noodles" ? "Noodles" : (field.customLabel || "").trim() || "Custom Option"; }
+  function getPresetChoicesForKind(kind) { return kind === "protein" ? STANDARD_PROTEINS : kind === "noodles" ? STANDARD_NOODLES : []; }
+  function loadMenu() {
+    const saved = JSON.parse(localStorage.getItem("pos_menu"));
+    const src = (Array.isArray(saved) && saved.length) ? saved : DEFAULT_MENU;
+    const norm = src.map(item => ({
+      id: item.id || ("dish-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6)),
+      name: item.name || "Unnamed Dish",
+      category: normalizeCategory(item.category, "Pork"),
+      emoji: item.emoji || "🍽️",
+      photo: item.photo || "",
+      optionFields: buildOptionFieldsFromLegacy(item),
+      portionType: normalizePortionType(item.portionType || item.type, item.variants),
+      variants: Array.isArray(item.variants) && item.variants.length ? item.variants.map(v => ({ label: String(v.label), price: Math.max(0, Number(v.price) || 0) })) : [{ label: "Small Tray", price: 35 }]
+    }));
+    localStorage.setItem("pos_menu", JSON.stringify(norm));
+    return norm;
+  }
+
+  let menu = loadMenu();
+  let menuCategoryLookup = new Map();
+  function rebuildMenuCategoryLookup() { menuCategoryLookup = new Map(); menu.forEach(m => { if (m?.name) menuCategoryLookup.set(m.name.trim().toLowerCase(), normalizeCategory(m.category, "Extras")); }); }
+  function resolveItemCategory(item) { if (item?.category) { const n = normalizeCategory(item.category, ""); if (CATEGORIES.includes(n)) return n; } const k = (item?.name || "").trim().toLowerCase(); return (k && menuCategoryLookup.get(k)) || "Extras"; }
+
+  let settings = JSON.parse(localStorage.getItem("pos_settings")) || { name: "Ramila's Catering POS", sub: "Thank you for your order!", extraFields: [] };
+  if (!Array.isArray(settings.extraFields)) settings.extraFields = [];
+  let transactions = (JSON.parse(localStorage.getItem("pos_transactions")) || []).map(t => ({ ...t, status: normalizeOrderStatus(t.status) }));
+
+  let cart = [], activeItem = null, activeCategoryFilter = "ALL", orderStatusFilter = "OPEN", selectedVariantIdx = 0;
+  let modalSelectedFieldChoices = [], modalCustomChoiceInputs = [], orderType = "Pickup", isUber = "No", hasGateCode = "No";
+  let hasSpecialInstructions = "No", isPrepaid = "No", hasFinalPayment = "No", modalHasRequest = "No", customHasRequest = "No";
+  let salesTimeframe = "day", editingTxnIdx = -1, newDishOptionFields = [], pendingMenuChangeAction = null;
+
+  /* ================= SUPABASE BRIDGE FOR REQUESTS, ORDERS & PRINTED_AT ================= */
+  let cachedOnlineRequests = [];
+  let showOnlineRequestsHistory = false;
+
+  function getSupabaseConfig() {
+    const { supabaseUrl, supabaseAnonKey, tables = {} } = window.OUTREACH_CONFIG || {};
+    return {
+      supabaseUrl,
+      supabaseAnonKey,
+      requestsTable: tables.orderRequests || "order_requests",
+      ordersTable: tables.orders || "orders"
+    };
+  }
+
+  function sbHeaders(anonKey, extra = {}) {
+    return { apikey: anonKey, Authorization: `Bearer ${anonKey}`, "Content-Type": "application/json", ...extra };
+  }
+
+  function computeItemsTotal(items) {
+    if (!Array.isArray(items)) return 0;
+    return items.reduce((sum, i) => sum + (Number(i?.qty ?? 1) || 1) * (Number(i?.unit_price ?? i?.price ?? 0) || 0), 0);
+  }
+
+  function mapSupabaseOrderToTxn(row) {
+    const items = Array.isArray(row.items) ? row.items.map(i => ({
+      name: i?.name || i?.item_id || "Item",
+      category: "Extras",
+      selectedOptions: [],
+      variant: i?.variant || "Online",
+      price: Number(i?.unit_price ?? i?.price ?? 0) || 0,
+      qty: Number(i?.qty ?? 1) || 1,
+      hasRequest: "No",
+      note: "",
+      extraCharge: 0
+    })) : [];
+    const total = Number(row.total ?? computeItemsTotal(items)) || 0;
+    const dt = row.created_at ? new Date(row.created_at) : new Date();
+    return {
+      remoteId: row.id,
+      requestId: row.request_id || null,
+      printedAt: row.printed_at || null,
+      status: row.status === "cancelled" ? "Closed" : "Open",
+      closedAt: null,
+      date: dt.toLocaleString([], { dateStyle: "short", timeStyle: "short" }),
+      timestamp: dt.getTime() || Date.now(),
+      orderType: "Pickup",
+      isUber: "No",
+      custName: row.customer_name || "Customer",
+      custPhone: "",
+      pickupDate: "",
+      pickupDay: "",
+      pickupExactTime: "",
+      custTime: "",
+      hasSpecialInstructions: "No",
+      specialInstructions: "",
+      isPrepaid: "No",
+      prepaidAmount: 0,
+      prepaidType: "",
+      hasFinalPayment: "No",
+      finalPaymentAmount: 0,
+      finalPaymentType: "",
+      deliveryAddress: null,
+      items,
+      subtotal: total,
+      tax: 0,
+      delivery: 0,
+      tip: 0,
+      grossTotal: total,
+      balanceDue: total,
+      total
+    };
+  }
+
+  function renderOnlineRequests() {
+    const statusEl = document.getElementById("online-requests-status");
+    const listEl = document.getElementById("online-requests-list");
+    const toggleBtn = document.getElementById("toggle-requests-history-btn");
+    if (!statusEl || !listEl || !toggleBtn) return;
+
+    const pendingCount = cachedOnlineRequests.filter(r => (r.status || "pending") === "pending").length;
+    const historyCount = cachedOnlineRequests.length - pendingCount;
+    const rows = showOnlineRequestsHistory ? cachedOnlineRequests : cachedOnlineRequests.filter(r => (r.status || "pending") === "pending");
+
+    toggleBtn.textContent = showOnlineRequestsHistory ? `Hide history (${historyCount})` : `Show history (${historyCount})`;
+    statusEl.textContent = cachedOnlineRequests.length
+      ? `${pendingCount} pending • ${historyCount} in history`
+      : "No online requests yet.";
+
+    listEl.innerHTML = "";
+    rows.forEach(row => {
+      const st = row.status || "pending";
+      const card = document.createElement("div");
+      card.className = `request-card ${st}`;
+      const itemsSummary = Array.isArray(row.items) ? row.items.map(i => `${i.name || i.item_id || "Item"} x${i.qty || 1}`).join(", ") : "";
+      card.innerHTML = `
+        <div style="font-weight:700; font-size:0.88rem;">
+          ${row.customer_name || "Customer"}${row.customer_contact ? ` (${row.customer_contact})` : ""}
+          <span class="req-badge ${st}">${st}</span>
+        </div>
+        <div style="font-size:0.82rem; margin-top:4px;">${itemsSummary}${row.notes ? ` — Notes: ${row.notes}` : ""}</div>
+        <div class="history-actions" style="margin-top:8px;">
+          <button type="button" class="btn-mini resolve" ${st === "accepted" ? "disabled" : ""}>Accept</button>
+          <button type="button" class="btn-mini del" style="margin-left:0;" ${st === "rejected" ? "disabled" : ""}>Reject</button>
+        </div>
+      `;
+      const [acceptBtn, rejectBtn] = card.querySelectorAll("button");
+      acceptBtn.onclick = () => decideOnlineRequest(row, "accepted", [acceptBtn, rejectBtn]);
+      rejectBtn.onclick = () => decideOnlineRequest(row, "rejected", [acceptBtn, rejectBtn]);
+      listEl.appendChild(card);
+    });
+  }
+
+  async function loadOnlineRequests() {
+    const { supabaseUrl, supabaseAnonKey, requestsTable } = getSupabaseConfig();
+    const statusEl = document.getElementById("online-requests-status");
+    if (!supabaseUrl || !supabaseAnonKey) { if (statusEl) statusEl.textContent = "Missing Supabase config."; return; }
+    const res = await fetch(`${supabaseUrl}/rest/v1/${requestsTable}?order=created_at.desc`, {
+      headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` }
+    });
+    if (!res.ok) { if (statusEl) statusEl.textContent = `Requests load error (${res.status})`; return; }
+    const rows = await res.json();
+    cachedOnlineRequests = Array.isArray(rows) ? rows : [];
+    renderOnlineRequests();
+  }
+
+  async function loadSupabaseOrdersIntoTransactions() {
+    const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
+    if (!supabaseUrl || !supabaseAnonKey) return;
+    const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?order=created_at.desc`, {
+      headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` }
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return;
+
+    const localOnly = transactions.filter(t => !t.remoteId);
+    const remoteMapped = rows.map(mapSupabaseOrderToTxn);
+    transactions = [...remoteMapped, ...localOnly].map(t => ({ ...t, status: normalizeOrderStatus(t.status) }));
+    localStorage.setItem("pos_transactions", JSON.stringify(transactions));
+    updateOrderStatusCounts();
+    renderHistory();
+    renderPrep();
+  }
+
+  async function decideOnlineRequest(row, decision, buttons) {
+    const { supabaseUrl, supabaseAnonKey, requestsTable, ordersTable } = getSupabaseConfig();
+    buttons.forEach(b => { b.disabled = true; });
+    try {
+      const patchReq = await fetch(`${supabaseUrl}/rest/v1/${requestsTable}?id=eq.${encodeURIComponent(row.id)}`, {
         method: "PATCH",
-        headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
-        body: JSON.stringify({ status: nextStatus })
+        headers: sbHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+        body: JSON.stringify({ status: decision })
       });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        throw new Error(`Failed to update request (${res.status})${errText ? `: ${errText}` : ""}`);
-      }
-      const updated = await res.json().catch(() => null);
-      if (!Array.isArray(updated) || updated.length === 0) {
-        throw new Error(`Request update affected 0 rows (check RLS UPDATE policy on ${requestsTable}).`);
-      }
-    }
+      if (!patchReq.ok) throw new Error(`Request update failed (${patchReq.status})`);
 
-    async function findExistingOrderByRequestId(requestId) {
-      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
-      const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(requestId)}&select=id,status`, { headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` }
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        throw new Error(`Failed to check existing order (${res.status})${errText ? `: ${errText}` : ""}`); } const rows = await res.json(); return Array.isArray(rows) ? rows : []; }  async function syncOrderForDecision(row, decision) { const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig(); const existing = await findExistingOrderByRequestId(row.id); if (decision === "accepted") { if (existing.length > 0) { const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`, {
+      if (decision === "accepted") {
+        const existingRes = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}&select=id`, {
+          headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` }
+        });
+        const existing = existingRes.ok ? await existingRes.json() : [];
+        if (Array.isArray(existing) && existing.length > 0) {
+          await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`, {
             method: "PATCH",
-            headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+            headers: sbHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
             body: JSON.stringify({ status: "accepted" })
           });
-          if (!res.ok) {
-            const errText = await res.text().catch(() => "");
-            throw new Error(`Failed to update order (${res.status})${errText ? `: ${errText}` : ""}`);
-          }
-          return;
+        } else {
+          const items = Array.isArray(row.items) ? row.items : [];
+          await fetch(`${supabaseUrl}/rest/v1/${ordersTable}`, {
+            method: "POST",
+            headers: sbHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+            body: JSON.stringify({
+              request_id: row.id,
+              customer_name: row.customer_name || "Customer",
+              items,
+              total: computeItemsTotal(items),
+              status: "accepted"
+            })
+          });
         }
-        const items = Array.isArray(row.items) ? row.items : [];
-        const payload = {
-          request_id: row.id,
-          customer_name: row.customer_name || "Customer",
-          items,
-          total: computeOrderTotal(items),
-          status: "accepted"
-        };
-        const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}`, {
-          method: "POST",
-          headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) {
-          const errText = await res.text().catch(() => "");
-          throw new Error(`Failed to create order (${res.status})${errText ? `: ${errText}` : ""}`); } } else if (decision === "rejected" && existing.length > 0) { const res = await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`, {
+      } else if (decision === "rejected") {
+        await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?request_id=eq.${encodeURIComponent(row.id)}`, {
           method: "PATCH",
-          headers: buildHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+          headers: sbHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
           body: JSON.stringify({ status: "cancelled" })
         });
-        if (!res.ok) {
-          const errText = await res.text().catch(() => "");
-          throw new Error(`Failed to cancel order (${res.status})${errText ? `: ${errText}` : ""
+      }
+      await syncSupabaseNow();
+    } catch (err) {
+      document.getElementById("online-requests-status").textContent = err.message;
+      buttons.forEach(b => { b.disabled = false; });
+    }
+  }
+
+  async function toggleOrderPrinted(idx) {
+    const txn = transactions[idx];
+    if (!txn) return;
+    const nextPrinted = txn.printedAt ? null : new Date().toISOString();
+    txn.printedAt = nextPrinted;
+    localStorage.setItem("pos_transactions", JSON.stringify(transactions));
+    renderHistory();
+
+    if (txn.remoteId) {
+      const { supabaseUrl, supabaseAnonKey, ordersTable } = getSupabaseConfig();
+      if (supabaseUrl && supabaseAnonKey) {
+        await fetch(`${supabaseUrl}/rest/v1/${ordersTable}?id=eq.${encodeURIComponent(txn.remoteId)}`, {
+          method: "PATCH",
+          headers: sbHeaders(supabaseAnonKey, { Prefer: "return=representation" }),
+          body: JSON.stringify({ printed_at: nextPrinted })
+        });
+      }
+    }
+  }
+
+  function toggleOnlineRequestsHistory() {
+    showOnlineRequestsHistory = !showOnlineRequestsHistory;
+    renderOnlineRequests();
+  }
+
+  async function syncSupabaseNow() {
+    const btn = document.getElementById("refresh-online-btn");
+    if (btn) btn.disabled = true;
+    try {
+      await Promise.all([loadOnlineRequests(), loadSupabaseOrdersIntoTransactions()]);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+</script>
+
+<!-- Keep your existing RFFS render/modal/editor/print functions and add the printed toggle button on history cards -->
+<script>
+  const _origRenderHistory = typeof renderHistory === "function" ? renderHistory : null;
+  function attachPrintedButtons() {
+    const cards = document.querySelectorAll("#history-list .history-card");
+    const query = (document.getElementById("txn-search")?.value || "").trim().toLowerCase();
+    const filter = document.getElementById("txn-filter")?.value || "ALL";
+    const visible = transactions
+      .map((t, idx) => ({ t, idx }))
+      .filter(({ t }) => {
+        const st = normalizeOrderStatus(t.status);
+        if (orderStatusFilter === "OPEN" && st !== "Open") return false;
+        if (orderStatusFilter === "OTB" && st !== "OTB") return false;
+        if (orderStatusFilter === "CLOSED" && st !== "Closed") return false;
+        if (filter !== "ALL" && t.orderType !== filter && !(filter === "Uber" && t.isUber === "Yes") && !(filter === "Prepaid" && t.isPrepaid === "Yes")) return false;
+        if (!query) return true;
+        return JSON.stringify(t).toLowerCase().includes(query);
+      });
+
+    cards.forEach((card, i) => {
+      const entry = visible[i];
+      if (!entry) return;
+      const actions = card.querySelector(".history-actions");
+      if (!actions || actions.querySelector(".btn-printed-toggle")) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-mini btn-printed-toggle";
+      btn.textContent = entry.t.printedAt ? "Printed ✓" : "Mark Printed";
+      btn.onclick = () => toggleOrderPrinted(entry.idx);
+      const printBtn = actions.querySelector(".btn-mini.print");
+      if (printBtn) actions.insertBefore(btn, printBtn.nextSibling);
+      else actions.appendChild(btn);
+    });
+  }
+
+  window.addEventListener("load", () => {
+    setTimeout(() => {
+      if (typeof init === "function") init();
+      syncSupabaseNow().finally(attachPrintedButtons);
+    }, 50);
+  });
+</script>
+</body>
+</html>
